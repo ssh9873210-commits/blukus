@@ -1,0 +1,423 @@
+// BLUKUS 게임 로직
+(() => {
+  const { PIECES, normalize } = window.Pieces;
+  const PUZZLES = window.PUZZLES;
+  const BASE = Object.fromEntries(PIECES.map(p => [p.id, p.cells]));
+  const COLORS = Object.fromEntries(PIECES.map((p, i) => [p.id, `hsl(${(i * 137) % 360} 70% 58%)`]));
+
+  const $ = id => document.getElementById(id);
+  const boardEl = $('board'), trayEl = $('tray'), dragLayer = $('drag-layer');
+
+  const state = {
+    nickname: '',
+    roundIdx: 0,
+    puzzle: null,
+    W: 0, H: 0,
+    grid: [],        // null=그림 밖, 0=빈칸, 숫자=블록 인스턴스 번호
+    pieces: [],      // { uid, id, cells, pos: {x,y}|null }
+    selected: null,  // uid
+    timeLeft: 0,
+    timer: null,
+    lastTick: 0,
+    playing: false,
+    cellSize: 36,
+  };
+
+  // ---------- 모양 변환 (기준 칸을 따라가며 회전/뒤집기) ----------
+  function transform(cells, anchor, fn) {
+    const raw = cells.map(fn);
+    const a = fn(anchor);
+    const minX = Math.min(...raw.map(c => c[0])), minY = Math.min(...raw.map(c => c[1]));
+    return { cells: normalize(raw), anchor: [a[0] - minX, a[1] - minY] };
+  }
+  const rotFn = ([x, y]) => [-y, x];
+  const flipFn = ([x, y]) => [-x, y];
+  function centerCell(cells) {
+    const cx = cells.reduce((s, c) => s + c[0], 0) / cells.length;
+    const cy = cells.reduce((s, c) => s + c[1], 0) / cells.length;
+    let best = cells[0], bd = Infinity;
+    for (const c of cells) { const d = (c[0] - cx) ** 2 + (c[1] - cy) ** 2; if (d < bd) { bd = d; best = c; } }
+    return best.slice();
+  }
+
+  // ---------- 화면 전환 ----------
+  function show(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+  }
+
+  function renderRanking(highlight) {
+    const list = Ranking.load();
+    const body = $('ranking-body');
+    body.innerHTML = '';
+    if (!list.length) { body.innerHTML = '<tr><td colspan="4" class="empty">아직 기록이 없어요</td></tr>'; return; }
+    list.forEach((r, i) => {
+      const tr = document.createElement('tr');
+      if (highlight && r.date === highlight) tr.className = 'me';
+      const d = new Date(r.date);
+      tr.innerHTML = `<td>${i + 1}</td><td></td><td>${r.cleared ? '30 👑' : r.round}</td><td>${d.getMonth() + 1}/${d.getDate()}</td>`;
+      tr.children[1].textContent = r.name;
+      body.appendChild(tr);
+    });
+  }
+
+  function modal(title, text, actions) {
+    $('modal-title').textContent = title;
+    $('modal-text').textContent = text;
+    const box = $('modal-actions');
+    box.innerHTML = '';
+    actions.forEach(([label, fn, primary]) => {
+      const b = document.createElement('button');
+      b.className = 'btn' + (primary ? ' primary' : '');
+      b.textContent = label;
+      b.onclick = () => { $('modal').classList.add('hidden'); fn(); };
+      box.appendChild(b);
+    });
+    $('modal').classList.remove('hidden');
+  }
+
+  // ---------- 게임 흐름 ----------
+  function startGame(name) {
+    state.nickname = name;
+    $('hud-name').textContent = name;
+    $('hud-total').textContent = PUZZLES.length;
+    show('screen-game');
+    // 개발용: index.html?round=12 처럼 열면 해당 라운드부터 시작
+    const dev = parseInt(new URLSearchParams(location.search).get('round'), 10);
+    startRound(dev >= 1 && dev <= PUZZLES.length ? dev - 1 : 0);
+  }
+
+  function startRound(idx) {
+    state.roundIdx = idx;
+    const pz = state.puzzle = PUZZLES[idx];
+    state.H = pz.art.length;
+    state.W = Math.max(...pz.art.map(r => r.length));
+    state.grid = pz.art.map(row => Array.from({ length: state.W }, (_, x) => row[x] === '#' ? 0 : null));
+    state.pieces = pz.pieces.map((id, uid) => ({ uid, id, cells: normalize(BASE[id]), pos: null }));
+    state.selected = null;
+    state.timeLeft = pz.time;
+    $('hud-round').textContent = idx + 1;
+    boardEl.classList.remove('solved');
+    renderTray();
+    layout();
+    renderAll();
+    modal(`라운드 ${idx + 1}`, `「${pz.name}」\n블록 ${pz.pieces.length}개 · 제한시간 ${pz.time}초`, [['시작', beginTimer, true]]);
+  }
+
+  function beginTimer() {
+    state.playing = true;
+    state.lastTick = performance.now();
+    clearInterval(state.timer);
+    state.timer = setInterval(tick, 100);
+    updateTime();
+  }
+  function stopTimer() { state.playing = false; clearInterval(state.timer); }
+
+  function tick() {
+    const now = performance.now();
+    state.timeLeft -= (now - state.lastTick) / 1000;
+    state.lastTick = now;
+    if (state.timeLeft <= 0) { state.timeLeft = 0; updateTime(); gameOver('시간 초과!'); return; }
+    updateTime();
+  }
+  function updateTime() {
+    const t = Math.ceil(state.timeLeft);
+    const ratio = state.timeLeft / state.puzzle.time;
+    $('hud-time').textContent = t;
+    $('hud-time').parentElement.classList.toggle('warn', ratio < 0.2);
+    $('timebar-fill').style.width = (ratio * 100) + '%';
+    $('timebar-fill').classList.toggle('warn', ratio < 0.2);
+  }
+
+  function roundClear() {
+    stopTimer();
+    cancelDrag();
+    boardEl.classList.add('solved');
+    const idx = state.roundIdx;
+    if (idx + 1 >= PUZZLES.length) {
+      const entry = saveRecord(PUZZLES.length, true);
+      setTimeout(() => modal('🎉 전체 클리어!', `${PUZZLES.length}라운드를 모두 완성했어요!`, [['처음으로', () => toTitle(entry), true]]), 500);
+      return;
+    }
+    setTimeout(() => modal('완성!', `「${state.puzzle.name}」 완성\n남은 시간 ${Math.ceil(state.timeLeft)}초`, [['다음 라운드', () => startRound(idx + 1), true]]), 500);
+  }
+
+  function gameOver(reason) {
+    stopTimer();
+    cancelDrag();
+    const reached = state.roundIdx + 1;
+    const entry = saveRecord(reached, false);
+    modal('게임 오버', `${reason}\n도달한 라운드: ${reached}`, [
+      ['처음으로', () => toTitle(entry)],
+      ['다시 하기', () => startGame(state.nickname), true],
+    ]);
+  }
+
+  function saveRecord(round, cleared) {
+    return Ranking.add(state.nickname, round, cleared).date;
+  }
+
+  function toTitle(highlight) {
+    stopTimer();
+    show('screen-title');
+    renderRanking(highlight);
+  }
+
+  // ---------- 배치 ----------
+  function canPlace(cells, ox, oy, ignoreUid) {
+    for (const [cx, cy] of cells) {
+      const x = ox + cx, y = oy + cy;
+      if (y < 0 || y >= state.H || x < 0 || x >= state.W) return false;
+      const v = state.grid[y][x];
+      if (v === null) return false;
+      if (v !== 0 && v !== ignoreUid + 1) return false;
+    }
+    return true;
+  }
+  function place(p, ox, oy) {
+    p.pos = { x: ox, y: oy };
+    for (const [cx, cy] of p.cells) state.grid[oy + cy][ox + cx] = p.uid + 1;
+  }
+  function unplace(p) {
+    if (!p.pos) return;
+    for (const [cx, cy] of p.cells) state.grid[p.pos.y + cy][p.pos.x + cx] = 0;
+    p.pos = null;
+  }
+  function isSolved() { return state.grid.every(row => row.every(v => v !== 0)); }
+
+  function afterChange() {
+    renderAll();
+    if (state.playing && isSolved()) roundClear();
+  }
+
+  // 선택한 블록을 회전/뒤집기. 판 위에 있으면 제자리에서 바꾸고, 안 맞으면 트레이로 되돌린다.
+  function transformSelected(fn) {
+    if (!state.playing) return;
+    const p = state.pieces.find(q => q.uid === state.selected);
+    if (!p) return;
+    if (!p.pos) {
+      p.cells = transform(p.cells, p.cells[0], fn).cells;
+      renderTray();
+      return;
+    }
+    const anchor = centerCell(p.cells);
+    const abs = [p.pos.x + anchor[0], p.pos.y + anchor[1]];
+    const t = transform(p.cells, anchor, fn);
+    unplace(p);
+    p.cells = t.cells;
+    const ox = abs[0] - t.anchor[0], oy = abs[1] - t.anchor[1];
+    if (canPlace(p.cells, ox, oy)) place(p, ox, oy);
+    afterChange();
+  }
+
+  function resetBoard() {
+    if (!state.playing) return;
+    state.pieces.forEach(unplace);
+    state.selected = null;
+    renderAll();
+  }
+
+  // ---------- 렌더링 ----------
+  function layout() {
+    const wrap = $('board-wrap');
+    const availW = wrap.clientWidth - 16;
+    // 화면 높이에서 HUD·버튼·트레이 높이를 빼고 남는 공간에 판을 맞춘다
+    const used = trayEl.offsetHeight + document.querySelector('.controls').offsetHeight + 110;
+    const availH = Math.max(160, window.innerHeight - used);
+    state.cellSize = Math.max(18, Math.min(48, Math.floor(availW / state.W), Math.floor(availH / state.H)));
+    document.documentElement.style.setProperty('--cell', state.cellSize + 'px');
+  }
+
+  function renderAll() { renderBoard(); renderTray(); }
+
+  function renderBoard(preview) {
+    boardEl.style.gridTemplateColumns = `repeat(${state.W}, var(--cell))`;
+    boardEl.innerHTML = '';
+    const sel = state.pieces.find(q => q.uid === state.selected);
+    for (let y = 0; y < state.H; y++) for (let x = 0; x < state.W; x++) {
+      const d = document.createElement('div');
+      d.className = 'cell';
+      d.dataset.x = x; d.dataset.y = y;
+      const v = state.grid[y][x];
+      if (v !== null) d.classList.add('target');
+      if (v) {
+        const p = state.pieces[v - 1];
+        d.classList.add('filled');
+        d.style.background = COLORS[p.id];
+        if (sel && sel.uid === p.uid) d.classList.add('selected');
+      }
+      if (preview && preview.set.has(x + ',' + y)) d.classList.add(preview.ok ? 'preview-ok' : 'preview-bad');
+      boardEl.appendChild(d);
+    }
+  }
+
+  function renderTray() {
+    trayEl.innerHTML = '';
+    for (const p of state.pieces) {
+      const w = Math.max(...p.cells.map(c => c[0])) + 1, h = Math.max(...p.cells.map(c => c[1])) + 1;
+      const el = document.createElement('div');
+      el.className = 'tray-piece' + (p.pos ? ' used' : '') + (state.selected === p.uid ? ' selected' : '');
+      el.style.gridTemplateColumns = `repeat(${w}, var(--mini))`;
+      el.dataset.uid = p.uid;
+      const set = new Set(p.cells.map(c => c.join(',')));
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const c = document.createElement('div');
+        c.className = 'mini';
+        if (set.has(x + ',' + y)) { c.classList.add('on'); c.style.background = COLORS[p.id]; c.dataset.cx = x; c.dataset.cy = y; }
+        el.appendChild(c);
+      }
+      trayEl.appendChild(el);
+    }
+  }
+
+  // ---------- 드래그 ----------
+  let drag = null; // { p, anchor, startX, startY, moved, fromBoard, ghost, px, py }
+
+  function buildGhost() {
+    const { p } = drag;
+    const w = Math.max(...p.cells.map(c => c[0])) + 1, h = Math.max(...p.cells.map(c => c[1])) + 1;
+    const g = drag.ghost || document.createElement('div');
+    g.className = 'ghost';
+    g.innerHTML = '';
+    g.style.gridTemplateColumns = `repeat(${w}, var(--cell))`;
+    const set = new Set(p.cells.map(c => c.join(',')));
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const c = document.createElement('div');
+      c.className = 'cell';
+      if (set.has(x + ',' + y)) { c.classList.add('on'); c.style.background = COLORS[p.id]; }
+      g.appendChild(c);
+    }
+    if (!drag.ghost) { dragLayer.appendChild(g); drag.ghost = g; }
+    positionGhost();
+  }
+
+  function dropTarget() {
+    const r = boardEl.getBoundingClientRect();
+    const cs = state.cellSize;
+    const bx = Math.floor((drag.px - r.left) / cs), by = Math.floor((drag.py - r.top) / cs);
+    return { ox: bx - drag.anchor[0], oy: by - drag.anchor[1], inside: drag.px >= r.left && drag.px < r.right && drag.py >= r.top && drag.py < r.bottom };
+  }
+
+  function positionGhost() {
+    const cs = state.cellSize;
+    drag.ghost.style.left = (drag.px - (drag.anchor[0] + 0.5) * cs) + 'px';
+    drag.ghost.style.top = (drag.py - (drag.anchor[1] + 0.5) * cs) + 'px';
+    const t = dropTarget();
+    if (t.inside) {
+      const set = new Set(drag.p.cells.map(([cx, cy]) => (t.ox + cx) + ',' + (t.oy + cy)));
+      renderBoard({ set, ok: canPlace(drag.p.cells, t.ox, t.oy, drag.p.uid) });
+    } else renderBoard();
+  }
+
+  function onPointerDown(e) {
+    if (!state.playing || drag || e.button > 0) return;
+    let p = null, anchor = null, fromBoard = false;
+    const mini = e.target.closest('.mini.on');
+    const cell = e.target.closest('.cell.filled');
+    if (mini) {
+      p = state.pieces[+mini.parentElement.dataset.uid];
+      anchor = [+mini.dataset.cx, +mini.dataset.cy];
+    } else if (cell) {
+      const v = state.grid[+cell.dataset.y][+cell.dataset.x];
+      p = state.pieces[v - 1];
+      anchor = [+cell.dataset.x - p.pos.x, +cell.dataset.y - p.pos.y];
+      fromBoard = true;
+    } else if (e.target.closest('.tray-piece')) {
+      p = state.pieces[+e.target.closest('.tray-piece').dataset.uid];
+      anchor = centerCell(p.cells);
+    }
+    if (!p) return;
+    e.preventDefault();
+    drag = { p, anchor, startX: e.clientX, startY: e.clientY, px: e.clientX, py: e.clientY, moved: false, fromBoard, ghost: null };
+  }
+
+  function onPointerMove(e) {
+    if (!drag) return;
+    drag.px = e.clientX; drag.py = e.clientY;
+    if (!drag.moved) {
+      if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 6) return;
+      drag.moved = true;
+      state.selected = drag.p.uid;
+      if (drag.fromBoard) { unplace(drag.p); renderAll(); }
+      else renderTray();
+      buildGhost();
+    } else positionGhost();
+  }
+
+  function onPointerUp() {
+    if (!drag) return;
+    const d = drag;
+    if (!d.moved) {
+      // 탭: 선택 (이미 선택된 트레이 블록을 다시 탭하면 회전)
+      drag = null;
+      if (state.selected === d.p.uid && !d.p.pos) transformSelected(rotFn);
+      else { state.selected = d.p.uid; renderAll(); }
+      return;
+    }
+    const t = dropTarget();
+    if (t.inside && canPlace(d.p.cells, t.ox, t.oy, d.p.uid)) place(d.p, t.ox, t.oy);
+    cancelDrag();
+    afterChange();
+  }
+
+  function cancelDrag() {
+    if (drag && drag.ghost) drag.ghost.remove();
+    drag = null;
+  }
+
+  function rotateDragging(fn) {
+    if (drag && drag.moved) {
+      const t = transform(drag.p.cells, drag.anchor, fn);
+      drag.p.cells = t.cells; drag.anchor = t.anchor;
+      buildGhost();
+      return true;
+    }
+    return false;
+  }
+
+  // ---------- 이벤트 ----------
+  document.addEventListener('pointerdown', onPointerDown);
+  document.addEventListener('pointermove', onPointerMove);
+  document.addEventListener('pointerup', onPointerUp);
+  document.addEventListener('pointercancel', () => { cancelDrag(); renderAll(); });
+  document.addEventListener('contextmenu', e => {
+    if (!state.playing) return;
+    if (e.target.closest('#screen-game')) {
+      e.preventDefault();
+      if (!rotateDragging(rotFn)) transformSelected(rotFn);
+    }
+  });
+  document.addEventListener('wheel', e => {
+    if (drag && drag.moved) { e.preventDefault(); rotateDragging(e.deltaY > 0 ? rotFn : ([x, y]) => [y, -x]); }
+  }, { passive: false });
+  document.addEventListener('keydown', e => {
+    if (!state.playing || e.target.tagName === 'INPUT') return;
+    const k = e.key.toLowerCase();
+    if (k === 'r' || k === 'ㄱ') { if (!rotateDragging(rotFn)) transformSelected(rotFn); }
+    else if (k === 'f' || k === 'ㄹ') { if (!rotateDragging(flipFn)) transformSelected(flipFn); }
+    else if (k === 'escape') { cancelDrag(); state.selected = null; renderAll(); }
+  });
+
+  $('btn-rotate').onclick = () => transformSelected(rotFn);
+  $('btn-flip').onclick = () => transformSelected(flipFn);
+  $('btn-reset').onclick = resetBoard;
+  $('btn-quit').onclick = () => {
+    if (!state.playing) return;
+    stopTimer();
+    modal('포기할까요?', '현재 라운드까지 기록이 저장돼요.', [
+      ['계속하기', beginTimer],
+      ['포기', () => gameOver('포기했어요.'), true],
+    ]);
+  };
+
+  window.addEventListener('resize', () => { if (state.puzzle) { renderTray(); layout(); renderAll(); } });
+
+  $('start-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const name = $('nickname').value.trim();
+    if (!name) return;
+    localStorage.setItem('blukus.nickname', name);
+    startGame(name);
+  });
+  $('nickname').value = localStorage.getItem('blukus.nickname') || '';
+  renderRanking();
+})();

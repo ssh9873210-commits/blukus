@@ -1,0 +1,128 @@
+// 퍼즐 생성기: 그림(ASCII)을 블록들로 채우는 해를 찾아 js/puzzles.js 로 저장한다.
+// 사용법: node tools/generate-puzzles.js [seed]
+const fs = require('fs');
+const path = require('path');
+const { PIECES, orientations } = require('../js/pieces.js');
+
+// '#' = 채워야 할 칸. 대략 쉬운 것 → 어려운 것 순서.
+const PICTURES = [
+  { name: '상자', art: ['###', '###', '###'] },
+  { name: '계단', art: ['#...', '##..', '###.', '####'] },
+  { name: '화살표', art: ['...#..', '...##.', '######', '...##.', '...#..'] },
+  { name: '망치', art: ['#####', '#####', '..#..', '..#..', '..#..'] },
+  { name: '다이아몬드', art: ['..#..', '.###.', '#####', '.###.', '..#..'] },
+  { name: '작은 하트', art: ['.#.#.', '#####', '#####', '.###.', '..#..'] },
+  { name: '트로피', art: ['#####', '#####', '.###.', '..#..', '.###.'] },
+  { name: '로켓', art: ['..#..', '.###.', '.###.', '.###.', '.###.', '#####', '#.#.#'] },
+  { name: '고양이', art: ['#...#', '##.##', '#####', '#.#.#', '#####', '.###.'] },
+  { name: '집', art: ['..#..', '.###.', '#####', '#####', '##.##', '##.##'] },
+  { name: '열쇠', art: ['.###.......', '##.##......', '#...#######', '##.##..#.#.', '.###.......'] },
+  { name: '나무', art: ['...#...', '..###..', '.#####.', '..###..', '.#####.', '#######', '...#...', '...#...'] },
+  { name: '우산', art: ['...###...', '.#######.', '#########', '....#....', '....#....', '..#.#....', '..###....'] },
+  { name: '하트', art: ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'] },
+  { name: '돛단배', art: ['....#....', '....##...', '....###..', '....#....', '#########', '.#######.', '..#####..'] },
+  { name: '왕관', art: ['#..#..#', '#.###.#', '#######', '#######', '#######'] },
+  { name: '자동차', art: ['..####..', '.######.', '########', '########', '.##..##.'] },
+  { name: '물고기', art: ['.###...#', '#####.##', '########', '#####.##', '.###...#'] },
+  { name: '모래시계', art: ['#######', '.#####.', '..###..', '...#...', '..###..', '.#####.', '#######'] },
+  { name: '거북이', art: ['...###...', '..#####..', '#.#####.#', '#########', '..#####..', '.##...##.'] },
+  { name: '성', art: ['#.#...#.#', '#########', '.#######.', '.###.###.', '.##...##.', '.##...##.'] },
+  { name: '버섯', art: ['..####..', '.######.', '########', '########', '...##...', '...##...', '..####..'] },
+  { name: '별', art: ['....#....', '...###...', '#########', '.#######.', '..#####..', '.###.###.', '##.....##'] },
+  { name: '로봇', art: ['.#####.', '.#.#.#.', '.#####.', '...#...', '#######', '#.###.#', '#.###.#', '..#.#..', '..#.#..'] },
+  { name: '꽃', art: ['.###.###.', '.#######.', '..#####..', '.#######.', '.###.###.', '....#....', '.##.#.##.', '..#####..', '....#....'] },
+  { name: '기타', art: ['.........##', '........##.', '.......##..', '..##..##...', '.######....', '########...', '#######....', '######.....', '.####......'] },
+  { name: '보석', art: ['..#####..', '.#######.', '#########', '#########', '.#######.', '..#####..', '...###...', '....#....'] },
+  { name: '고래', art: ['........##.#', '.........###', '.######...#.', '########.##.', '###########.', '.##########.', '...######...'] },
+  { name: '나비', art: ['##.....##', '###...###', '####.####', '#########', '.#######.', '####.####', '###...###'] },
+  { name: '큰 하트', art: ['.###...###.', '#####.#####', '###########', '###########', '.#########.', '..#######..', '...#####...', '....###....', '.....#.....'] },
+];
+
+// 시드 고정 난수
+let seed = Number(process.argv[2] || 20261208);
+function rand() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+const ORIENTS = Object.fromEntries(PIECES.map(p => [p.id, orientations(p.cells)]));
+const SIZE = Object.fromEntries(PIECES.map(p => [p.id, p.cells.length]));
+
+function solve(art, nodeLimit) {
+  const H = art.length, W = Math.max(...art.map(r => r.length));
+  const grid = []; // null=비대상, 0=빈칸, id=채워짐
+  for (let y = 0; y < H; y++) { grid.push([]); for (let x = 0; x < W; x++) grid[y].push(art[y][x] === '#' ? 0 : null); }
+  const used = new Set();
+  const placements = [];
+  let nodes = 0;
+  // 큰 블록을 우선 시도하되 약간 섞어서 다양한 해가 나오게 한다
+  const order = shuffle(PIECES.map(p => p.id)).sort((a, b) => SIZE[b] - SIZE[a] + (rand() - 0.5) * 1.5);
+
+  function regionsOk() {
+    const minLeft = Math.min(...order.filter(id => !used.has(id)).map(id => SIZE[id]), 99);
+    const seen = grid.map(r => r.map(() => false));
+    let ones = 0, twos = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (grid[y][x] !== 0 || seen[y][x]) continue;
+      let n = 0; const st = [[x, y]]; seen[y][x] = true;
+      while (st.length) {
+        const [cx, cy] = st.pop(); n++;
+        for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+          const nx = cx + dx, ny = cy + dy;
+          if (ny >= 0 && ny < H && nx >= 0 && nx < W && grid[ny][nx] === 0 && !seen[ny][nx]) { seen[ny][nx] = true; st.push([nx, ny]); }
+        }
+      }
+      if (n === 1) { if (used.has('p1') || ++ones > 1) return false; }
+      if (n === 2) { if (used.has('p2') || ++twos > 1) return false; }
+      if (n < minLeft && n > 2) return false;
+    }
+    return true;
+  }
+
+  function rec() {
+    if (++nodes > nodeLimit) return false;
+    let fx = -1, fy = -1;
+    outer: for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (grid[y][x] === 0) { fx = x; fy = y; break outer; }
+    if (fx < 0) return true;
+    for (const id of order) {
+      if (used.has(id)) continue;
+      for (const o of ORIENTS[id]) {
+        // 정렬된 모양의 첫 칸이 (fx,fy)에 오도록 배치
+        const ox = fx - o[0][0], oy = fy - o[0][1];
+        let ok = true;
+        for (const [cx, cy] of o) {
+          const x = ox + cx, y = oy + cy;
+          if (y < 0 || y >= H || x < 0 || x >= W || grid[y][x] !== 0) { ok = false; break; }
+        }
+        if (!ok) continue;
+        for (const [cx, cy] of o) grid[oy + cy][ox + cx] = id;
+        used.add(id); placements.push({ id, cells: o.map(([cx, cy]) => [ox + cx, oy + cy]) });
+        if (regionsOk() && rec()) return true;
+        placements.pop(); used.delete(id);
+        for (const [cx, cy] of o) grid[oy + cy][ox + cx] = 0;
+      }
+    }
+    return false;
+  }
+  return rec() ? placements : null;
+}
+
+const out = [];
+PICTURES.forEach((pic, i) => {
+  const round = i + 1;
+  let sol = null;
+  for (let t = 0; t < 400 && !sol; t++) sol = solve(pic.art, 200000);
+  if (!sol) { console.error(`해 없음: ${round} ${pic.name}`); process.exit(1); }
+  const solIds = sol.map(s => s.id);
+  // 라운드가 올라갈수록 함정 블록(사용하지 않는 블록)을 추가
+  const decoyCount = round <= 8 ? 0 : round <= 16 ? 1 : round <= 24 ? 2 : 3;
+  const decoys = shuffle(PIECES.map(p => p.id).filter(id => !solIds.includes(id))).slice(0, decoyCount);
+  const area = sol.reduce((s, p) => s + p.cells.length, 0);
+  // 제한시간: 블록 수/면적 기반, 후반일수록 빡빡하게
+  const factor = 1 - (round - 1) * 0.012;
+  const time = Math.round((25 + sol.length * 12 + decoyCount * 6) * factor / 5) * 5;
+  out.push({ round, name: pic.name, art: pic.art, pieces: shuffle([...solIds, ...decoys]), solution: sol, area, time });
+  console.log(`${String(round).padStart(2)} ${pic.name.padEnd(6)} 칸 ${String(area).padStart(2)} 블록 ${sol.length} 함정 ${decoyCount} 시간 ${time}s`);
+});
+
+const file = path.join(__dirname, '..', 'js', 'puzzles.js');
+fs.writeFileSync(file, '// tools/generate-puzzles.js 로 자동 생성됨. 직접 수정하지 마세요.\nwindow.PUZZLES = ' + JSON.stringify(out) + ';\n');
+console.log('저장:', file);

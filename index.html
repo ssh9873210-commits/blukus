@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>블루쿠스 - 블록 퍼즐</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- 시작 화면 -->
+  <section id="screen-title" class="screen active">
+    <h1 class="logo">BLUKUS</h1>
+    <p class="subtitle">블록을 돌리고 뒤집어서 그림을 완성하세요</p>
+    <form id="start-form" class="start-form">
+      <input id="nickname" type="text" maxlength="12" placeholder="닉네임" autocomplete="off" required>
+      <button type="submit" class="btn primary">게임 시작</button>
+    </form>
+    <div class="ranking">
+      <h2>랭킹</h2>
+      <table>
+        <thead><tr><th>순위</th><th>닉네임</th><th>라운드</th><th>날짜</th></tr></thead>
+        <tbody id="ranking-body"></tbody>
+      </table>
+    </div>
+    <details class="howto">
+      <summary>게임 방법</summary>
+      <ul>
+        <li>블록을 끌어다 판 위의 빈 칸에 놓아 그림을 빈틈없이 채우세요.</li>
+        <li>블록은 한 번씩만 쓸 수 있고, 쓰지 않는 블록이 섞여 있을 수 있어요.</li>
+        <li>회전: <kbd>R</kbd> / 마우스 휠 / 우클릭 / 회전 버튼</li>
+        <li>뒤집기: <kbd>F</kbd> / 뒤집기 버튼</li>
+        <li>놓은 블록은 다시 끌어서 옮기거나 판 밖으로 빼낼 수 있어요.</li>
+        <li>제한시간 안에 완성하지 못하면 게임 오버!</li>
+      </ul>
+    </details>
+  </section>
+
+  <!-- 게임 화면 -->
+  <section id="screen-game" class="screen">
+    <header class="hud">
+      <div class="hud-round">라운드 <b id="hud-round">1</b>/<span id="hud-total">30</span></div>
+      <div class="hud-name" id="hud-name"></div>
+      <div class="hud-time"><span id="hud-time">60</span>초</div>
+    </header>
+    <div class="timebar"><div id="timebar-fill"></div></div>
+    <div id="board-wrap" class="board-wrap">
+      <div id="board" class="board"></div>
+    </div>
+    <div class="controls">
+      <button id="btn-rotate" class="btn">⟳ 회전</button>
+      <button id="btn-flip" class="btn">↔ 뒤집기</button>
+      <button id="btn-reset" class="btn">↺ 다시</button>
+      <button id="btn-quit" class="btn subtle">포기</button>
+    </div>
+    <div id="tray" class="tray"></div>
+  </section>
+
+  <!-- 팝업 -->
+  <div id="modal" class="modal hidden">
+    <div class="modal-box">
+      <h2 id="modal-title"></h2>
+      <p id="modal-text"></p>
+      <div class="modal-actions" id="modal-actions"></div>
+    </div>
+  </div>
+
+  <div id="drag-layer"></div>
+
+  <script src="js/pieces.js"></script>
+  <script src="js/puzzles.js"></script>
+  <script src="js/ranking.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
