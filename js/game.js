@@ -52,12 +52,11 @@
     const list = Ranking.load();
     const body = $('ranking-body');
     body.innerHTML = '';
-    if (!list.length) { body.innerHTML = '<tr><td colspan="4" class="empty">아직 기록이 없어요</td></tr>'; return; }
+    if (!list.length) { body.innerHTML = '<tr><td colspan="3" class="empty">아직 기록이 없어요</td></tr>'; return; }
     list.forEach((r, i) => {
       const tr = document.createElement('tr');
       if (highlight && r.date === highlight) tr.className = 'me';
-      const d = new Date(r.date);
-      tr.innerHTML = `<td>${i + 1}</td><td></td><td>${r.cleared ? '30 👑' : r.round}</td><td>${d.getMonth() + 1}/${d.getDate()}</td>`;
+      tr.innerHTML = `<td>${i + 1}</td><td></td><td>${r.cleared ? '30 👑' : r.round}</td>`;
       tr.children[1].textContent = r.name;
       body.appendChild(tr);
     });
@@ -97,7 +96,7 @@
     state.H = pz.art.length;
     state.W = Math.max(...pz.art.map(r => r.length));
     state.grid = pz.art.map(row => Array.from({ length: state.W }, (_, x) => row[x] === '#' ? 0 : null));
-    // 이 그림에 필요한 블록만 지급
+    // 필요한 블록 + 여분 블록
     state.pieces = pz.pieces.map((id, uid) => ({ uid, id, cells: normalize(state.BASE[id]), pos: null }));
     state.selected = null;
     state.timeLeft = pz.time;

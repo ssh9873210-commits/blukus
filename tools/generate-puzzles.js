@@ -114,10 +114,14 @@ PICTURES.forEach((pic, i) => {
   const area = sol.reduce((s, p) => s + p.cells.length, 0);
   // 제한시간: 그림 면적 기반, 후반일수록 빡빡하게
   const factor = 1 - (round - 1) * 0.012;
-  const time = Math.round((30 + area * 2.5) * factor / 5) * 5;
-  // 필요한 블록만 지급. solution 은 힌트에 쓰고, 완성 판정은 '그림이 다 찼는가'로만 한다.
-  out.push({ round, name: pic.name, art: pic.art, pieces: shuffle(sol.map(s => s.id)), solution: sol, area, time });
-  console.log(`${String(round).padStart(2)} ${pic.name.padEnd(6)} 칸 ${String(area).padStart(2)} 블록 ${sol.length} 시간 ${time}s`);
+  // solution 은 힌트에 쓰고, 완성 판정은 '그림이 다 찼는가'로만 한다.
+  // 필요한 블록 + 여분 블록 몇 개를 주어 다른 조합으로도 풀 수 있게 한다
+  const solIds = sol.map(s => s.id);
+  const extra = round <= 10 ? 2 : round <= 20 ? 3 : 4;
+  const extras = shuffle(PIECES.map(p => p.id).filter(id => !solIds.includes(id))).slice(0, extra);
+  const time = Math.round((30 + area * 2.5 + extra * 5) * factor / 5) * 5;
+  out.push({ round, name: pic.name, art: pic.art, pieces: shuffle([...solIds, ...extras]), solution: sol, area, time });
+  console.log(`${String(round).padStart(2)} ${pic.name.padEnd(6)} 칸 ${String(area).padStart(2)} 필요 ${sol.length} 여분 ${extra} 시간 ${time}s`);
 });
 
 const file = path.join(__dirname, '..', 'js', 'puzzles.js');
