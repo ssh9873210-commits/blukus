@@ -4,6 +4,7 @@
   const PUZZLES = window.PUZZLES;
   const COLORS = Object.fromEntries(PIECES.map((p, i) => [p.id, `hsl(${(i * 137) % 360} 70% 58%)`]));
 
+  const HINTS_PER_GAME = 3;
   const $ = id => document.getElementById(id);
   const boardEl = $('board'), trayEl = $('tray'), dragLayer = $('drag-layer');
 
@@ -20,6 +21,9 @@
     lastTick: 0,
     playing: false,
     cellSize: 36,
+    hints: 0,
+    flash: null,     // 힌트로 놓인 칸 강조용 Set
+    BASE: Object.fromEntries(PIECES.map(p => [p.id, p.cells])),
   };
 
   // ---------- 모양 변환 (기준 칸을 따라가며 회전/뒤집기) ----------
@@ -79,6 +83,8 @@
     state.nickname = name;
     $('hud-name').textContent = name;
     $('hud-total').textContent = PUZZLES.length;
+    state.hints = HINTS_PER_GAME;
+    updateHintButton();
     show('screen-game');
     // 개발용: index.html?round=12 처럼 열면 해당 라운드부터 시작
     const dev = parseInt(new URLSearchParams(location.search).get('round'), 10);
@@ -91,8 +97,8 @@
     state.H = pz.art.length;
     state.W = Math.max(...pz.art.map(r => r.length));
     state.grid = pz.art.map(row => Array.from({ length: state.W }, (_, x) => row[x] === '#' ? 0 : null));
-    // 매 라운드 21개 블록 전부 지급
-    state.pieces = PIECES.map((p, uid) => ({ uid, id: p.id, cells: normalize(p.cells), pos: null }));
+    // 이 그림에 필요한 블록만 지급
+    state.pieces = pz.pieces.map((id, uid) => ({ uid, id, cells: normalize(state.BASE[id]), pos: null }));
     state.selected = null;
     state.timeLeft = pz.time;
     $('hud-round').textContent = idx + 1;
@@ -100,7 +106,7 @@
     renderTray();
     layout();
     renderAll();
-    modal(`라운드 ${idx + 1}`, `「${pz.name}」\n${pz.area}칸 · 제한시간 ${pz.time}초`, [['시작', beginTimer, true]]);
+    modal(`라운드 ${idx + 1}`, `「${pz.name}」\n블록 ${pz.pieces.length}개 · 제한시간 ${pz.time}초`, [['시작', beginTimer, true]]);
   }
 
   function beginTimer() {
@@ -209,6 +215,42 @@
     afterChange();
   }
 
+  // ---------- 힌트: 예시 풀이의 블록 하나를 제자리에 놓아준다 ----------
+  function updateHintButton() {
+    $('hint-count').textContent = state.hints;
+    $('btn-hint').disabled = state.hints <= 0;
+  }
+
+  function useHint() {
+    if (!state.playing || state.hints <= 0) return;
+    const cellKey = cs => cs.map(c => c.join(',')).sort().join(';');
+    const todo = state.puzzle.solution.filter(s => {
+      const p = state.pieces.find(q => q.id === s.id);
+      return !p.pos || cellKey(p.cells.map(([x, y]) => [p.pos.x + x, p.pos.y + y])) !== cellKey(s.cells);
+    });
+    if (!todo.length) return;
+    // 아직 비어 있는 칸이 많은 자리부터 알려준다
+    const empty = s => s.cells.filter(([x, y]) => state.grid[y][x] === 0).length;
+    todo.sort((a, b) => empty(b) - empty(a));
+    const s = todo[0];
+    const p = state.pieces.find(q => q.id === s.id);
+    unplace(p);
+    // 그 자리를 막고 있는 블록은 트레이로 돌려보낸다
+    for (const [x, y] of s.cells) {
+      const v = state.grid[y][x];
+      if (v) unplace(state.pieces[v - 1]);
+    }
+    const minX = Math.min(...s.cells.map(c => c[0])), minY = Math.min(...s.cells.map(c => c[1]));
+    p.cells = normalize(s.cells);
+    place(p, minX, minY);
+    state.hints--;
+    updateHintButton();
+    state.selected = null;
+    state.flash = new Set(s.cells.map(c => c.join(',')));
+    afterChange();
+    state.flash = null;
+  }
+
   function resetBoard() {
     if (!state.playing) return;
     state.pieces.forEach(unplace);
@@ -244,6 +286,7 @@
         d.classList.add('filled');
         d.style.background = COLORS[p.id];
         if (sel && sel.uid === p.uid) d.classList.add('selected');
+        if (state.flash && state.flash.has(x + ',' + y)) d.classList.add('hinted');
       }
       boardEl.appendChild(d);
     }
@@ -388,12 +431,14 @@
     const k = e.key.toLowerCase();
     if (k === 'r' || k === 'ㄱ') { if (!rotateDragging(rotFn)) transformSelected(rotFn); }
     else if (k === 'f' || k === 'ㄹ') { if (!rotateDragging(flipFn)) transformSelected(flipFn); }
+    else if (k === 'h' || k === 'ㅗ') useHint();
     else if (k === 'escape') { cancelDrag(); state.selected = null; renderAll(); }
   });
 
   $('btn-rotate').onclick = () => transformSelected(rotFn);
   $('btn-flip').onclick = () => transformSelected(flipFn);
   $('btn-reset').onclick = resetBoard;
+  $('btn-hint').onclick = useHint;
   $('btn-quit').onclick = () => {
     if (!state.playing) return;
     stopTimer();
