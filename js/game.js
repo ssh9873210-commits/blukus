@@ -229,7 +229,7 @@
 
   function renderAll() { renderBoard(); renderTray(); }
 
-  function renderBoard(preview) {
+  function renderBoard() {
     boardEl.style.gridTemplateColumns = `repeat(${state.W}, var(--cell))`;
     boardEl.innerHTML = '';
     const sel = state.pieces.find(q => q.uid === state.selected);
@@ -245,7 +245,6 @@
         d.style.background = COLORS[p.id];
         if (sel && sel.uid === p.uid) d.classList.add('selected');
       }
-      if (preview && preview.set.has(x + ',' + y)) d.classList.add(preview.ok ? 'preview-ok' : 'preview-bad');
       boardEl.appendChild(d);
     }
   }
@@ -301,11 +300,6 @@
     const cs = state.cellSize;
     drag.ghost.style.left = (drag.px - (drag.anchor[0] + 0.5) * cs) + 'px';
     drag.ghost.style.top = (drag.py - (drag.anchor[1] + 0.5) * cs) + 'px';
-    const t = dropTarget();
-    if (t.inside) {
-      const set = new Set(drag.p.cells.map(([cx, cy]) => (t.ox + cx) + ',' + (t.oy + cy)));
-      renderBoard({ set, ok: canPlace(drag.p.cells, t.ox, t.oy, drag.p.uid) });
-    } else renderBoard();
   }
 
   function onPointerDown(e) {
@@ -415,9 +409,9 @@
     e.preventDefault();
     const name = $('nickname').value.trim();
     if (!name) return;
-    localStorage.setItem('blukus.nickname', name);
+    try { localStorage.setItem('blukus.nickname', name); } catch {}
     startGame(name);
   });
-  $('nickname').value = localStorage.getItem('blukus.nickname') || '';
+  try { $('nickname').value = localStorage.getItem('blukus.nickname') || ''; } catch {}
   renderRanking();
 })();

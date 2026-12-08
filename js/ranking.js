@@ -11,7 +11,7 @@ const Ranking = (() => {
     list.push(entry);
     list.sort((a, b) => b.round - a.round || (b.cleared - a.cleared) || a.date - b.date);
     const top = list.slice(0, MAX);
-    localStorage.setItem(KEY, JSON.stringify(top));
+    try { localStorage.setItem(KEY, JSON.stringify(top)); } catch {}
     return entry;
   }
   return { load, add };
