@@ -223,13 +223,17 @@
   function useHint() {
     if (!state.playing || state.hints <= 0) return;
     const cellKey = cs => cs.map(c => c.join(',')).sort().join(';');
-    const todo = state.puzzle.solution.filter(s => {
+    const placedRight = s => {
       const p = state.pieces.find(q => q.id === s.id);
-      return !p.pos || cellKey(p.cells.map(([x, y]) => [p.pos.x + x, p.pos.y + y])) !== cellKey(s.cells);
-    });
+      return p.pos && cellKey(p.cells.map(([x, y]) => [p.pos.x + x, p.pos.y + y])) === cellKey(s.cells);
+    };
+    // 지금 판과 가장 잘 맞는 해를 골라 그 해 기준으로 알려준다
+    const empty = s => s.cells.filter(([x, y]) => state.grid[y][x] === 0).length;
+    const score = sol => sol.filter(placedRight).length * 100 + sol.filter(s => !placedRight(s)).reduce((n, s) => n + empty(s), 0);
+    const best = state.puzzle.solutions.slice().sort((a, b) => score(b) - score(a))[0];
+    const todo = best.filter(s => !placedRight(s));
     if (!todo.length) return;
     // 아직 비어 있는 칸이 많은 자리부터 알려준다
-    const empty = s => s.cells.filter(([x, y]) => state.grid[y][x] === 0).length;
     todo.sort((a, b) => empty(b) - empty(a));
     const s = todo[0];
     const p = state.pieces.find(q => q.id === s.id);

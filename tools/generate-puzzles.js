@@ -46,7 +46,8 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.fl
 const ORIENTS = Object.fromEntries(PIECES.map(p => [p.id, orientations(p.cells)]));
 const SIZE = Object.fromEntries(PIECES.map(p => [p.id, p.cells.length]));
 
-function solve(art, nodeLimit) {
+// banned: 쓰지 않을 블록, prefer: 먼저 시도할 블록 (기존 해와 최대한 겹치는 다른 해를 찾기 위함)
+function solve(art, nodeLimit, banned = new Set(), prefer = null) {
   const H = art.length, W = Math.max(...art.map(r => r.length));
   const grid = []; // null=비대상, 0=빈칸, id=채워짐
   for (let y = 0; y < H; y++) { grid.push([]); for (let x = 0; x < W; x++) grid[y].push(art[y][x] === '#' ? 0 : null); }
@@ -54,7 +55,8 @@ function solve(art, nodeLimit) {
   const placements = [];
   let nodes = 0;
   // 큰 블록을 우선 시도하되 약간 섞어서 다양한 해가 나오게 한다
-  const order = shuffle(PIECES.map(p => p.id)).sort((a, b) => SIZE[b] - SIZE[a] + (rand() - 0.5) * 1.5);
+  let order = shuffle(PIECES.map(p => p.id).filter(id => !banned.has(id))).sort((a, b) => SIZE[b] - SIZE[a] + (rand() - 0.5) * 1.5);
+  if (prefer) order = [...order.filter(id => prefer.has(id)), ...order.filter(id => !prefer.has(id))];
 
   function regionsOk() {
     const minLeft = Math.min(...order.filter(id => !used.has(id)).map(id => SIZE[id]), 99);
@@ -114,14 +116,47 @@ PICTURES.forEach((pic, i) => {
   const area = sol.reduce((s, p) => s + p.cells.length, 0);
   // 제한시간: 그림 면적 기반, 후반일수록 빡빡하게
   const factor = 1 - (round - 1) * 0.012;
-  // solution 은 힌트에 쓰고, 완성 판정은 '그림이 다 찼는가'로만 한다.
-  // 필요한 블록 + 여분 블록 몇 개를 주어 다른 조합으로도 풀 수 있게 한다
-  const solIds = sol.map(s => s.id);
-  const extra = round <= 10 ? 2 : round <= 20 ? 3 : 4;
-  const extras = shuffle(PIECES.map(p => p.id).filter(id => !solIds.includes(id))).slice(0, extra);
+  // 여분 블록도 실제로 쓰이는 블록만 준다: 첫 해와 다른 블록 조합의 해를 더 찾아 블록을 합친다.
+  // 그래서 주어진 블록은 모두 어떤 해에선가 쓰이고, 여러 방법으로 풀 수 있다.
+  const target = round <= 10 ? 2 : round <= 20 ? 3 : 4;
+  const base = new Set(sol.map(s => s.id));
+  const solutions = [sol];
+  const union = new Set(base);
+  const seenSets = new Set([[...base].sort().join()]);
+  const cands = [];
+  for (let t = 0; t < 300 && cands.length < 40; t++) {
+    const ids = [...union];
+    const banned = new Set(shuffle(ids).slice(0, 1 + Math.floor(rand() * 2)));
+    const alt = solve(pic.art, 30000, banned, union);
+    if (!alt) continue;
+    const k = alt.map(s => s.id).sort().join();
+    if (seenSets.has(k)) continue;
+    seenSets.add(k); cands.push(alt);
+  }
+  // 새 블록을 조금씩 더하는 해부터 골라 목표 여분 개수에 맞춘다
+  while (union.size - base.size < target) {
+    const left = target - (union.size - base.size);
+    const scored = cands
+      .map(c => ({ c, add: c.filter(p => !union.has(p.id)).length }))
+      .filter(x => x.add > 0 && x.add <= left + 1)
+      .sort((a, b) => Math.abs(a.add - left) - Math.abs(b.add - left) || a.add - b.add);
+    if (!scored.length) break;
+    const pick = scored[0].c;
+    pick.forEach(p => union.add(p.id));
+    solutions.push(pick);
+  }
+  // 힌트용: 주어진 블록만으로 되는 다른 해도 함께 저장 (최대 8개)
+  for (const c of cands) {
+    if (solutions.length >= 8) break;
+    if (!solutions.includes(c) && c.every(p => union.has(p.id))) solutions.push(c);
+  }
+  // 검증: 주어진 블록은 모두 어떤 해에선가 쓰인다
+  for (const id of union) if (!solutions.some(sl => sl.some(p => p.id === id))) { console.error('안 쓰이는 블록', round, id); process.exit(1); }
+  const extra = union.size - base.size;
   const time = Math.round((30 + area * 2.5 + extra * 5) * factor / 5) * 5;
-  out.push({ round, name: pic.name, art: pic.art, pieces: shuffle([...solIds, ...extras]), solution: sol, area, time });
-  console.log(`${String(round).padStart(2)} ${pic.name.padEnd(6)} 칸 ${String(area).padStart(2)} 필요 ${sol.length} 여분 ${extra} 시간 ${time}s`);
+  // solutions 는 힌트에 쓰고, 완성 판정은 '그림이 다 찼는가'로만 한다.
+  out.push({ round, name: pic.name, art: pic.art, pieces: shuffle([...union]), solutions, area, time });
+  console.log(`${String(round).padStart(2)} ${pic.name.padEnd(6)} 칸 ${String(area).padStart(2)} 필요 ${sol.length} 여분 ${extra} 해 ${solutions.length}개 시간 ${time}s`);
 });
 
 const file = path.join(__dirname, '..', 'js', 'puzzles.js');
