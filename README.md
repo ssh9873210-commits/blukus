@@ -12,9 +12,9 @@ python3 -m http.server 8000
 개발용: `index.html?round=12` 처럼 열면 해당 라운드부터 시작.
 
 ## 규칙
-- 1~5칸짜리 블록 21종 중 일부가 라운드마다 주어진다. 각 블록은 한 번씩만 사용.
+- 매 라운드 1~5칸짜리 블록 21종이 모두 주어진다. 각 블록은 한 번씩만 사용, 남아도 된다.
+- 정답은 정해져 있지 않다. 그림 칸을 빈틈없이 채우면 어떤 배치든 완성.
 - 90도 회전(R / 휠 / 우클릭)과 뒤집기(F) 가능.
-- 9라운드부터는 사용하지 않는 함정 블록이 섞인다.
 - 제한시간 안에 그림을 모두 채우면 다음 라운드. 총 30라운드.
 - 시작 화면 랭킹에 닉네임과 도달 라운드 표시 (현재는 브라우저 localStorage 저장).
 
@@ -23,7 +23,7 @@ python3 -m http.server 8000
 - `js/puzzles.js` 라운드 데이터 (자동 생성)
 - `js/ranking.js` 랭킹 저장소
 - `js/game.js` 게임 로직과 화면
-- `tools/generate-puzzles.js` 그림(ASCII)을 풀어 해가 있는지 확인하고 `js/puzzles.js` 생성
+- `tools/generate-puzzles.js` 그림(ASCII)이 풀리는지 예시해를 찾아 확인하고 `js/puzzles.js` 생성
 
 ## 퍼즐 추가/수정
 `tools/generate-puzzles.js`의 `PICTURES`에서 그림을 고친 뒤:

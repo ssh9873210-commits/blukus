@@ -111,16 +111,13 @@ PICTURES.forEach((pic, i) => {
   let sol = null;
   for (let t = 0; t < 400 && !sol; t++) sol = solve(pic.art, 200000);
   if (!sol) { console.error(`해 없음: ${round} ${pic.name}`); process.exit(1); }
-  const solIds = sol.map(s => s.id);
-  // 라운드가 올라갈수록 함정 블록(사용하지 않는 블록)을 추가
-  const decoyCount = round <= 8 ? 0 : round <= 16 ? 1 : round <= 24 ? 2 : 3;
-  const decoys = shuffle(PIECES.map(p => p.id).filter(id => !solIds.includes(id))).slice(0, decoyCount);
   const area = sol.reduce((s, p) => s + p.cells.length, 0);
-  // 제한시간: 블록 수/면적 기반, 후반일수록 빡빡하게
+  // 제한시간: 그림 면적 기반, 후반일수록 빡빡하게
   const factor = 1 - (round - 1) * 0.012;
-  const time = Math.round((25 + sol.length * 12 + decoyCount * 6) * factor / 5) * 5;
-  out.push({ round, name: pic.name, art: pic.art, pieces: shuffle([...solIds, ...decoys]), solution: sol, area, time });
-  console.log(`${String(round).padStart(2)} ${pic.name.padEnd(6)} 칸 ${String(area).padStart(2)} 블록 ${sol.length} 함정 ${decoyCount} 시간 ${time}s`);
+  const time = Math.round((30 + area * 2.5) * factor / 5) * 5;
+  // 블록은 매 라운드 21개 전부 주어진다. solution 은 풀 수 있다는 예시일 뿐 정답 판정에 쓰지 않는다.
+  out.push({ round, name: pic.name, art: pic.art, solution: sol, area, time });
+  console.log(`${String(round).padStart(2)} ${pic.name.padEnd(6)} 칸 ${String(area).padStart(2)} 예시해 블록 ${sol.length} 시간 ${time}s`);
 });
 
 const file = path.join(__dirname, '..', 'js', 'puzzles.js');

@@ -2,7 +2,6 @@
 (() => {
   const { PIECES, normalize } = window.Pieces;
   const PUZZLES = window.PUZZLES;
-  const BASE = Object.fromEntries(PIECES.map(p => [p.id, p.cells]));
   const COLORS = Object.fromEntries(PIECES.map((p, i) => [p.id, `hsl(${(i * 137) % 360} 70% 58%)`]));
 
   const $ = id => document.getElementById(id);
@@ -92,7 +91,8 @@
     state.H = pz.art.length;
     state.W = Math.max(...pz.art.map(r => r.length));
     state.grid = pz.art.map(row => Array.from({ length: state.W }, (_, x) => row[x] === '#' ? 0 : null));
-    state.pieces = pz.pieces.map((id, uid) => ({ uid, id, cells: normalize(BASE[id]), pos: null }));
+    // 매 라운드 21개 블록 전부 지급
+    state.pieces = PIECES.map((p, uid) => ({ uid, id: p.id, cells: normalize(p.cells), pos: null }));
     state.selected = null;
     state.timeLeft = pz.time;
     $('hud-round').textContent = idx + 1;
@@ -100,7 +100,7 @@
     renderTray();
     layout();
     renderAll();
-    modal(`라운드 ${idx + 1}`, `「${pz.name}」\n블록 ${pz.pieces.length}개 · 제한시간 ${pz.time}초`, [['시작', beginTimer, true]]);
+    modal(`라운드 ${idx + 1}`, `「${pz.name}」\n${pz.area}칸 · 제한시간 ${pz.time}초`, [['시작', beginTimer, true]]);
   }
 
   function beginTimer() {
