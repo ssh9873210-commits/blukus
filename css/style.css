@@ -172,7 +172,8 @@ kbd { background: rgba(255,255,255,.15); border-radius: 6px; padding: 0 6px; fon
   .btn { font-size: 16px; padding: 8px 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .garland, .level.next, .hud-time.warn, .cheer.show, .cell.hinted, .board.solved .cell.filled { animation: none; }
+  .garland, .level.next, .time-plus.show, .hud-time.warn, .cheer.show, .cell.hinted, .board.solved .cell.filled { animation: none; }
+  .time-plus.show { opacity: 1; }
 }
 
 /* 시작 화면 링크, 공통 */
@@ -211,3 +212,11 @@ body:has(#screen-game.active) .host-badge, body:has(#screen-levels.active) .host
 .panel-sub { margin: 18px 0 4px; font-size: 20px; font-weight: 400; color: #234; }
 .admin-list .lv { color: #5a6d62; font-size: 16px; white-space: nowrap; }
 .host-badge { cursor: pointer; }
+
+/* 산타 찬스 */
+.levels-chance { margin: -4px 0 12px; color: var(--muted); font-size: 16px; text-align: center; }
+.levels-chance:empty { display: none; }
+.hud-time { position: relative; }
+.time-plus { position: absolute; right: 100%; top: 0; margin-right: 8px; color: var(--gold); white-space: nowrap; opacity: 0; pointer-events: none; }
+.time-plus.show { animation: plus 1.4s ease forwards; }
+@keyframes plus { 0% { opacity: 0; transform: translateY(8px) scale(.8); } 20% { opacity: 1; transform: translateY(0) scale(1.15); } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }

@@ -6,7 +6,10 @@
   const PALETTE = ['#e63946', '#2a9d8f', '#f4c430', '#8ecae6', '#ff8fab', '#52b788', '#f77f00', '#b388eb', '#f1faee', '#c1121f', '#a8dadc', '#ffd166'];
   const colorOf = p => PALETTE[p.uid % PALETTE.length];
 
-  const HINTS_PER_SESSION = 3;
+  // 산타 찬스: 블록을 채워주고 시간을 늘려준다.
+  // 1라운드부터 시작할 때만 3번으로 충전되고, 남은 횟수는 닉네임별로 기기에 저장된다.
+  const CHANCES = 3;
+  const CHANCE_BONUS_SEC = 15;
   const $ = id => document.getElementById(id);
   const boardEl = $('board'), trayEl = $('tray'), dragLayer = $('drag-layer');
 
@@ -98,6 +101,8 @@
     const open = DEV_UNLOCK || Host.isOn() ? PUZZLES.length : Math.min(PUZZLES.length, best + 1);
     $('levels-name').textContent = state.nickname;
     $('levels-progress').textContent = Host.isOn() ? '호스트 모드 · 기록 안 남음' : `${best} / ${PUZZLES.length} 클리어`;
+    const ch = Progress.chances(state.nickname);
+    $('levels-chance').textContent = Host.isOn() ? '' : `남은 산타 찬스 ${ch === null ? CHANCES : ch}번 · 1라운드부터 시작하면 ${CHANCES}번으로 충전돼요`;
     const grid = $('level-grid');
     grid.innerHTML = '';
     PUZZLES.forEach((pz, i) => {
@@ -113,9 +118,21 @@
     show('screen-levels');
   }
 
+  // 1라운드부터 시작하면 충전, 그 밖에는 저장된 남은 횟수를 이어 쓴다 (호스트는 저장 안 함)
+  function loadChances(idx) {
+    if (Host.isOn()) return CHANCES;
+    const saved = Progress.chances(state.nickname);
+    const n = idx === 0 || saved === null ? CHANCES : saved;
+    Progress.setChances(state.nickname, n);
+    return n;
+  }
+  function saveChances() {
+    if (!Host.isOn()) Progress.setChances(state.nickname, state.hints);
+  }
+
   // 고른 라운드부터 도전 시작 (힌트 3번 지급)
   function startSession(idx) {
-    state.hints = HINTS_PER_SESSION;
+    state.hints = loadChances(idx);
     updateHintButton();
     show('screen-game');
     startRound(idx);
@@ -262,6 +279,14 @@
     }
     if (!flash.size) return;
     state.hints--;
+    saveChances();
+    // 시간 보너스
+    state.timeLeft += CHANCE_BONUS_SEC;
+    state.timeLimit = Math.max(state.timeLimit, state.timeLeft);
+    updateTime();
+    const plus = $('time-plus');
+    plus.textContent = `+${CHANCE_BONUS_SEC}초`;
+    plus.classList.remove('show'); void plus.offsetWidth; plus.classList.add('show');
     updateHintButton();
     state.selected = null;
     state.flash = flash;
