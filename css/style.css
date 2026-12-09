@@ -90,7 +90,7 @@ kbd { background: rgba(255,255,255,.15); border-radius: 6px; padding: 0 6px; fon
 @keyframes pulse { 50% { transform: scale(1.1); } }
 .timebar { width: min(760px, 100%); height: 12px; border-radius: 6px; overflow: hidden;
   background: repeating-linear-gradient(45deg, #fff 0 8px, #f2d6d9 8px 16px); }
-#timebar-fill { height: 100%; width: 100%; transition: width .1s linear;
+#timebar-fill { height: 100%; width: 100%; transform-origin: left; transition: transform .1s linear;
   background: repeating-linear-gradient(45deg, var(--red) 0 8px, #ff5a68 8px 16px); }
 #timebar-fill.warn { filter: saturate(1.4) brightness(1.1); }
 
@@ -149,7 +149,7 @@ kbd { background: rgba(255,255,255,.15); border-radius: 6px; padding: 0 6px; fon
 .tool svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 
 #drag-layer { position: fixed; inset: 0; pointer-events: none; z-index: 50; }
-.ghost { position: absolute; display: grid; opacity: .9; filter: drop-shadow(0 8px 12px rgba(0,0,0,.5)); }
+.ghost { position: absolute; left: 0; top: 0; will-change: transform; display: grid; opacity: .9; filter: drop-shadow(0 8px 12px rgba(0,0,0,.5)); }
 
 /* 라운드 완성 */
 .cheer { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; pointer-events: none;
@@ -208,7 +208,10 @@ kbd { background: rgba(255,255,255,.15); border-radius: 6px; padding: 0 6px; fon
 .note.center { text-align: center; margin: 6px 0 0; }
 body:has(#screen-game.active) .host-badge, body:has(#screen-levels.active) .host-badge { display: none; }
 
-.howto-btn { margin-top: 18px; }
+.title-actions { display: flex; gap: 10px; margin-top: 18px; }
+.sound-toggle { min-width: 48px; padding: 10px 14px; }
+.sound-toggle .ico::before { content: "🔔"; }
+.sound-toggle.off .ico::before { content: "🔕"; }
 .panel-sub { margin: 18px 0 4px; font-size: 20px; font-weight: 400; color: #234; }
 .admin-list .lv { color: #5a6d62; font-size: 16px; white-space: nowrap; }
 .host-badge { cursor: pointer; }

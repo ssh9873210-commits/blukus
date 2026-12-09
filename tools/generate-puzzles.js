@@ -176,10 +176,15 @@ PICTURES.forEach((pic, i) => {
   const extra = union.size - base.size;
   const time = Math.round((30 + area * 2.5 + extra * 5) * factor / 5) * 5;
   // solutions 는 힌트에 쓰고, 완성 판정은 '그림이 다 찼는가'로만 한다.
-  out.push({ round, name: pic.name, art: pic.art, pieces: shuffle([...union]), solutions, area, time });
+  out.push({ round, name: pic.name, art: pic.art, pieces: shuffle([...union]), solutions: solutions.map(encodeSolution), area, time });
   console.log(`${String(round).padStart(2)} ${pic.name.padEnd(6)} 칸 ${String(area).padStart(2)} 필요 ${sol.length} 여분 ${extra} 해 ${solutions.length}개 시간 ${time}s`);
 });
 
+// 해를 짧은 문자열로: "u5=0020011121,p1=10" (칸마다 x,y 를 36진수 한 글자씩)
+function encodeSolution(sol) {
+  return sol.map(p => p.id + '=' + p.cells.map(([x, y]) => x.toString(36) + y.toString(36)).join('')).join(',');
+}
+
 const file = path.join(__dirname, '..', 'js', 'puzzles.js');
-fs.writeFileSync(file, '// tools/generate-puzzles.js 로 자동 생성됨. 직접 수정하지 마세요.\nwindow.PUZZLES = ' + JSON.stringify(out) + ';\n');
+fs.writeFileSync(file, '// tools/generate-puzzles.js 로 자동 생성됨. 직접 수정하지 마세요.\nwindow.PUZZLES = ' + JSON.stringify(out).replace(/\},\{"round"/g, '},\n{"round"') + ';\n');
 console.log('저장:', file);

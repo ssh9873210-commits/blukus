@@ -19,13 +19,15 @@
   function frame() {
     ctx.clearRect(0, 0, W, H);
     ctx.fillStyle = 'rgba(255,255,255,.75)';
+    ctx.beginPath(); // 눈송이를 한 경로에 모아 한 번에 칠한다
     for (const f of flakes) {
       f.y += f.s; f.w += .01; f.x += Math.sin(f.w) * .4;
       if (f.y > H + 5) { f.y = -5; f.x = Math.random() * W; }
-      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
+      ctx.moveTo(f.x + f.r, f.y); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
     }
-    if (!reduce) requestAnimationFrame(frame);
+    ctx.fill();
+    if (!reduce) requestAnimationFrame(frame); // 탭이 숨겨지면 브라우저가 알아서 멈춘다
   }
-  addEventListener('resize', resize);
+  let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(resize, 150); });
   resize(); frame();
 })();

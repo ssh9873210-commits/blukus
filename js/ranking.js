@@ -1,5 +1,5 @@
-// 진행 기록 + 랭킹 (현재는 이 기기의 브라우저 localStorage).
-// 닉네임별로 '클리어한 가장 높은 라운드'를 저장한다. 랭킹은 이 기록에서 만든다.
+// 진행 기록 + 랭킹 (이 기기의 브라우저 localStorage).
+// 닉네임별 기록: { best: 클리어한 최고 라운드, at: 달성 시각, chances: 남은 찬스, bonus: 받은 보너스 라운드들 }
 // 서버 랭킹(구글 시트 등)으로 바꿀 땐 이 파일만 교체하면 된다.
 const Progress = (() => {
   const KEY = 'blukus.progress.v1';
@@ -23,55 +23,41 @@ const Progress = (() => {
   function write(data) {
     try { localStorage.setItem(KEY, JSON.stringify(data)); } catch {}
   }
+  const rec = name => read()[name] || null;
+  function patch(name, obj) {
+    const data = read();
+    data[name] = { best: 0, at: Date.now(), ...(data[name] || {}), ...obj };
+    write(data);
+  }
+  const list = () => Object.entries(read())
+    .map(([name, r]) => ({ name, best: r.best || 0, at: r.at }))
+    .filter(r => r.best > 0)
+    .sort((a, b) => b.best - a.best || a.at - b.at);
 
-  // 닉네임이 클리어한 가장 높은 라운드 (없으면 0)
-  function best(name) {
-    const r = read()[name];
-    return r ? r.best : 0;
-  }
-  // 라운드 클리어 기록. 더 높은 라운드일 때만 갱신
-  function clear(name, round) {
-    const data = read();
-    if (!data[name] || !data[name].best || data[name].best < round) {
-      data[name] = { ...(data[name] || {}), best: round, at: Date.now() };
-      write(data);
-    }
-  }
-  // 남은 찬스 (닉네임별로 기기에 저장, 기록이 없으면 null)
-  function chances(name) {
-    const r = read()[name];
-    return r && typeof r.chances === 'number' ? r.chances : null;
-  }
-  function setChances(name, n) {
-    const data = read();
-    data[name] = { best: 0, at: Date.now(), ...(data[name] || {}), chances: n };
-    write(data);
-  }
-  // 랭킹: 높은 라운드 순, 같으면 먼저 달성한 사람 먼저
-  function ranking(limit = 10) {
-    return Object.entries(read())
-      .map(([name, r]) => ({ name, best: r.best, at: r.at }))
-      .filter(r => r.best > 0)
-      .sort((a, b) => b.best - a.best || a.at - b.at)
-      .slice(0, limit);
-  }
-  // 호스트용: 전체 기록, 닉네임 기록 삭제, 전체 삭제
-  function all() {
-    return Object.entries(read())
-      .map(([name, r]) => ({ name, best: r.best, at: r.at }))
-      .filter(r => r.best > 0)
-      .sort((a, b) => b.best - a.best || a.at - b.at);
-  }
-  function remove(name) {
-    const data = read();
-    delete data[name];
-    write(data);
-  }
-  function removeAll() {
-    write({});
-    try { localStorage.removeItem(OLD_RANKING); } catch {}
-  }
-  return { best, clear, chances, setChances, ranking, all, remove, removeAll };
+  return {
+    // 클리어한 최고 라운드 (없으면 0)
+    best: name => (rec(name) || {}).best || 0,
+    // 라운드 클리어 기록: 더 높은 라운드일 때만 갱신
+    clear(name, round) {
+      if ((rec(name) || {}).best >= round) return;
+      patch(name, { best: round, at: Date.now() });
+    },
+    // 남은 찬스 (기록이 없으면 null)
+    chances(name) {
+      const r = rec(name);
+      return r && typeof r.chances === 'number' ? r.chances : null;
+    },
+    setChances: (name, n) => patch(name, { chances: n }),
+    // 이번 게임에서 이미 받은 보너스 라운드들 (새 게임 때 비운다)
+    bonus: name => (rec(name) || {}).bonus || [],
+    setBonus: (name, arr) => patch(name, { bonus: arr }),
+    // 랭킹: 높은 라운드 순, 같으면 먼저 달성한 사람 먼저
+    ranking: (limit = 10) => list().slice(0, limit),
+    // 호스트용
+    all: list,
+    remove(name) { const data = read(); delete data[name]; write(data); },
+    removeAll() { write({}); try { localStorage.removeItem(OLD_RANKING); } catch {} },
+  };
 })();
 
 // 호스트 모드: 켜져 있으면 모든 라운드가 열리고 플레이 기록은 남지 않는다.
@@ -80,9 +66,11 @@ const Host = (() => {
   const KEY = 'blukus.host';
   let on = false;
   try { on = sessionStorage.getItem(KEY) === '1'; } catch {}
-  function set(v) {
-    on = !!v;
-    try { v ? sessionStorage.setItem(KEY, '1') : sessionStorage.removeItem(KEY); } catch {}
-  }
-  return { isOn: () => on, set };
+  return {
+    isOn: () => on,
+    set(v) {
+      on = !!v;
+      try { v ? sessionStorage.setItem(KEY, '1') : sessionStorage.removeItem(KEY); } catch {}
+    },
+  };
 })();
