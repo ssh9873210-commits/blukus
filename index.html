@@ -4,10 +4,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>BLUKUS 블록 퍼즐</title>
-  <meta name="claude:search" content="블록을 회전하고 뒤집어 제시된 그림 모양을 빈틈없이 채우는 웹 퍼즐 게임. 30라운드, 라운드마다 제한시간이 있고 첫 화면에 닉네임과 도달 라운드 랭킹이 표시된다. 폴리오미노 조각 맞추기, 탱그램과 비슷한 실루엣 퍼즐.">
+  <meta name="claude:search" content="크리스마스 분위기의 블록 퍼즐 웹 게임. 눈 내리는 초록 배경에서 블록을 돌리고 뒤집어 제시된 그림 모양을 빈틈없이 채운다. 30라운드, 제한시간, 힌트, 닉네임과 도달 라운드 랭킹. 폴리오미노 조각 맞추기, 탱그램과 비슷한 실루엣 퍼즐.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <canvas id="snow" aria-hidden="true"></canvas>
+  <div class="garland" aria-hidden="true"></div>
+
   <!-- 시작 화면 -->
   <section id="screen-title" class="screen active">
     <h1 class="logo">BLUKUS</h1>
@@ -26,13 +32,13 @@
     <details class="howto">
       <summary>게임 방법</summary>
       <ul>
-        <li>블록을 끌어다 판 위의 빈 칸에 놓아 그림을 빈틈없이 채우세요.</li>
-        <li>정해진 정답은 없어요. 어떤 조합, 어떤 배치든 그림만 꽉 채우면 완성!</li>
+        <li>블록을 끌어다 판 위에 놓아 그림을 빈틈없이 채우세요.</li>
+        <li>정해진 정답은 없어요. 어떤 조합이든 그림만 꽉 채우면 완성!</li>
         <li>필요한 것보다 블록이 몇 개 더 주어져요. 블록은 한 번씩만 쓸 수 있고, 남아도 괜찮아요.</li>
-        <li>막히면 힌트(<kbd>H</kbd>)! 블록 하나를 제자리에 놓아줘요. 게임 전체에서 3번.</li>
-        <li>회전: <kbd>R</kbd> / 마우스 휠 / 우클릭 / 회전 버튼</li>
-        <li>뒤집기: <kbd>F</kbd> / 뒤집기 버튼</li>
-        <li>놓은 블록은 다시 끌어서 옮기거나 판 밖으로 빼낼 수 있어요.</li>
+        <li>블록을 톡 누르면 옆에 돌리기·뒤집기 버튼이 나와요. 한 번 더 누르면 바로 돌아가요.</li>
+        <li>끌고 있는 동안 다른 손가락으로 화면을 톡 치면 돌아가요.</li>
+        <li>키보드: <kbd>R</kbd> 돌리기, <kbd>F</kbd> 뒤집기, <kbd>H</kbd> 힌트</li>
+        <li>힌트는 게임 전체에서 3번. 라운드가 올라갈수록 블록을 더 많이(1~3개) 채워줘요.</li>
         <li>제한시간 안에 완성하지 못하면 게임 오버!</li>
       </ul>
     </details>
@@ -50,14 +56,27 @@
       <div id="board" class="board"></div>
     </div>
     <div class="controls">
-      <button id="btn-rotate" class="btn">⟳ 회전</button>
-      <button id="btn-flip" class="btn">↔ 뒤집기</button>
-      <button id="btn-reset" class="btn">↺ 다시</button>
-      <button id="btn-hint" class="btn">힌트 <span id="hint-count">3</span></button>
+      <button id="btn-hint" class="btn gold">힌트 <span id="hint-count">3</span></button>
+      <button id="btn-reset" class="btn">다시 놓기</button>
       <button id="btn-quit" class="btn subtle">포기</button>
     </div>
     <div id="tray" class="tray"></div>
   </section>
+
+  <!-- 선택한 블록 옆에 뜨는 돌리기/뒤집기 버튼 -->
+  <div id="piece-tools" class="piece-tools hidden">
+    <button id="tool-left" class="tool" aria-label="왼쪽으로 돌리기">
+      <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8" /><path d="M4 3v5h5" /></svg>
+    </button>
+    <button id="tool-flip" class="tool" aria-label="뒤집기">
+      <svg viewBox="0 0 24 24"><path d="M12 3v18" stroke-dasharray="2 2.5" /><path d="M9 7 3 17h6z" /><path d="M15 7l6 10h-6z" /></svg>
+    </button>
+    <button id="tool-right" class="tool" aria-label="오른쪽으로 돌리기">
+      <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8" /><path d="M20 3v5h-5" /></svg>
+    </button>
+  </div>
+
+  <div id="cheer" class="cheer hidden">완성!</div>
 
   <!-- 팝업 -->
   <div id="modal" class="modal hidden">
@@ -73,6 +92,7 @@
   <script src="js/pieces.js"></script>
   <script src="js/puzzles.js"></script>
   <script src="js/ranking.js"></script>
+  <script src="js/snow.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>
