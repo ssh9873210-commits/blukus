@@ -6,6 +6,7 @@
   const PALETTE = ['#e63946', '#2a9d8f', '#f4c430', '#8ecae6', '#ff8fab', '#52b788', '#f77f00', '#b388eb', '#f1faee', '#c1121f', '#a8dadc', '#ffd166'];
   const colorOf = p => PALETTE[p.uid % PALETTE.length];
 
+  const HINTS_PER_SESSION = 3;
   const $ = id => document.getElementById(id);
   const boardEl = $('board'), trayEl = $('tray'), dragLayer = $('drag-layer');
 
@@ -50,7 +51,6 @@
   }
 
   function renderRanking(highlight) {
-    $('ranking-box').classList.toggle('hidden', !Settings.get().showRanking);
     const list = Progress.ranking(10);
     const body = $('ranking-body');
     body.innerHTML = '';
@@ -115,7 +115,7 @@
 
   // 고른 라운드부터 도전 시작 (힌트 3번 지급)
   function startSession(idx) {
-    state.hints = Settings.get().hints;
+    state.hints = HINTS_PER_SESSION;
     updateHintButton();
     show('screen-game');
     startRound(idx);
@@ -130,7 +130,7 @@
     // 필요한 블록 + 여분 블록
     state.pieces = pz.pieces.map((id, uid) => ({ uid, id, cells: normalize(state.BASE[id]), pos: null }));
     state.selected = null;
-    state.timeLimit = Math.max(10, Math.round(pz.time * Settings.get().timePct / 100));
+    state.timeLimit = pz.time;
     state.timeLeft = state.timeLimit;
     $('hud-round').textContent = idx + 1;
     boardEl.classList.remove('solved');

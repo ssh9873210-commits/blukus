@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <title>블록 퍼즐</title>
-  <meta name="claude:search" content="블록 퍼즐: 크리스마스 분위기의 블록 퍼즐 웹 게임. 눈 내리는 초록 배경에서 블록을 돌리고 뒤집어 제시된 그림 모양을 빈틈없이 채운다. 50라운드와 라운드 선택, 제한시간, 힌트, 닉네임별 최고 라운드 랭킹과 기록 삭제와 모든 라운드 체험이 되는 호스트 모드. 폴리오미노 조각 맞추기, 탱그램과 비슷한 실루엣 퍼즐.">
+  <title>Block Puzzle</title>
+  <meta name="claude:search" content="Block Puzzle: 크리스마스 분위기의 블록 퍼즐 웹 게임. 눈 내리는 초록 배경에서 블록을 돌리고 뒤집어 제시된 그림 모양을 빈틈없이 채운다. 50라운드와 라운드 선택, 제한시간, 힌트, 닉네임별 최고 라운드 랭킹과 선생님용 숨은 호스트 모드에서 랭킹 삭제와 모든 라운드 체험. 폴리오미노 조각 맞추기, 탱그램과 비슷한 실루엣 퍼즐.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Jua&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -15,11 +15,11 @@
   <div class="garland" aria-hidden="true"></div>
 
   <!-- 호스트 모드 표시 -->
-  <div id="host-badge" class="host-badge hidden">호스트 모드 <button id="host-off" type="button">끄기</button></div>
+  <div id="host-badge" class="host-badge hidden">호스트 <button id="host-off" type="button">끄기</button></div>
 
   <!-- 시작 화면 -->
   <section id="screen-title" class="screen active">
-    <h1 class="logo">블록 퍼즐</h1>
+    <h1 class="logo" id="logo"><span>BLOCK</span> <span>PUZZLE</span></h1>
     <p class="subtitle">블록을 이용해 그림 완성하기</p>
     <form id="start-form" class="start-form">
       <input id="nickname" type="text" maxlength="12" placeholder="닉네임" autocomplete="off" required>
@@ -32,10 +32,7 @@
         <tbody id="ranking-body"></tbody>
       </table>
     </div>
-    <div class="title-links">
-      <button id="btn-howto" class="btn">게임 방법</button>
-      <button id="btn-admin" class="btn subtle small">호스트 모드</button>
-    </div>
+    <button id="btn-howto" class="btn howto-btn">게임 방법</button>
   </section>
 
   <!-- 라운드 선택 화면 -->
@@ -101,12 +98,12 @@
     </div>
   </div>
 
-  <!-- 관리자 팝업 -->
+  <!-- 호스트 모드 팝업 (제목을 5번 빠르게 누르면 열림) -->
   <div id="admin" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="admin-title">
     <div class="modal-box admin-box">
       <h2 id="admin-title">호스트 모드</h2>
       <form id="admin-login" class="admin-login">
-        <p>호스트 비밀번호를 입력하세요</p>
+        <p>비밀번호를 입력하세요</p>
         <input id="admin-pin" type="password" inputmode="numeric" autocomplete="off" placeholder="비밀번호">
         <p id="admin-error" class="admin-error"></p>
         <div class="modal-actions">
@@ -116,39 +113,12 @@
       </form>
       <div id="admin-panel" class="admin-panel hidden">
         <button type="button" id="host-play" class="btn primary wide">모든 라운드 체험하기</button>
-        <p class="note center">호스트 모드에서는 모든 라운드가 열려 있고, 플레이 기록은 랭킹에 남지 않아요.</p>
-        <div class="tabs" role="tablist">
-          <button type="button" class="tab active" data-tab="records" role="tab">기록 관리</button>
-          <button type="button" class="tab" data-tab="settings" role="tab">게임 설정</button>
-        </div>
-
-        <div class="tab-page" data-page="records">
-          <p class="note">이 기기에 저장된 닉네임별 기록이에요. 라운드를 고치거나 지울 수 있어요. 지우면 그 닉네임의 진행 기록도 사라져요.</p>
-          <ul id="admin-list" class="admin-list"></ul>
-          <button type="button" id="admin-clear" class="btn danger wide">전체 기록 삭제</button>
-        </div>
-
-        <div class="tab-page hidden" data-page="settings">
-          <div class="set-row">
-            <div><b>힌트 횟수</b><small>한 번 도전할 때 쓸 수 있는 힌트</small></div>
-            <div class="stepper"><button type="button" data-step="hints" data-d="-1">−</button><output id="set-hints"></output><button type="button" data-step="hints" data-d="1">+</button></div>
-          </div>
-          <div class="set-row">
-            <div><b>제한시간</b><small>모든 라운드 시간에 곱해져요</small></div>
-            <div class="stepper"><button type="button" data-step="time" data-d="-10">−</button><output id="set-time"></output><button type="button" data-step="time" data-d="10">+</button></div>
-          </div>
-          <label class="set-row">
-            <div><b>시작 화면에 랭킹 보이기</b></div>
-            <input type="checkbox" id="set-ranking" class="switch">
-          </label>
-          <form id="pin-form" class="set-row">
-            <div><b>호스트 비밀번호 바꾸기</b><small id="pin-msg">숫자 4자리 이상</small></div>
-            <div class="pin-change"><input id="new-pin" type="password" inputmode="numeric" autocomplete="off" placeholder="새 비밀번호"><button type="submit" class="btn small">변경</button></div>
-          </form>
-          <button type="button" id="set-reset" class="btn wide">설정 기본값으로</button>
-        </div>
-
+        <p class="note center">잠금 없이 모든 라운드를 할 수 있고, 기록은 랭킹에 남지 않아요.</p>
+        <h3 class="panel-sub">랭킹 관리</h3>
+        <ul id="admin-list" class="admin-list"></ul>
+        <button type="button" id="admin-clear" class="btn danger wide">랭킹 전체 삭제</button>
         <div class="modal-actions">
+          <button type="button" id="host-off-2" class="btn">호스트 모드 끄기</button>
           <button type="button" class="btn primary" data-close>닫기</button>
         </div>
       </div>

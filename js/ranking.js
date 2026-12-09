@@ -45,18 +45,11 @@ const Progress = (() => {
       .sort((a, b) => b.best - a.best || a.at - b.at)
       .slice(0, limit);
   }
-  // 관리자용: 전체 기록, 닉네임 기록 삭제, 전체 삭제
+  // 호스트용: 전체 기록, 닉네임 기록 삭제, 전체 삭제
   function all() {
     return Object.entries(read())
       .map(([name, r]) => ({ name, best: r.best, at: r.at }))
       .sort((a, b) => b.best - a.best || a.at - b.at);
-  }
-  // 기록 수정 (0이면 삭제)
-  function setBest(name, round) {
-    const data = read();
-    if (round <= 0) delete data[name];
-    else data[name] = { best: round, at: (data[name] && data[name].at) || Date.now() };
-    write(data);
   }
   function remove(name) {
     const data = read();
@@ -67,24 +60,7 @@ const Progress = (() => {
     write({});
     try { localStorage.removeItem(OLD_RANKING); } catch {}
   }
-  return { best, clear, ranking, all, setBest, remove, removeAll };
-})();
-
-// 게임 설정 (관리자 화면에서 바꾼다)
-const Settings = (() => {
-  const KEY = 'blukus.settings.v1';
-  const DEFAULTS = { hints: 3, timePct: 100, showRanking: true, pin: '1225' };
-  function get() {
-    try { return { ...DEFAULTS, ...(JSON.parse(localStorage.getItem(KEY)) || {}) }; } catch { return { ...DEFAULTS }; }
-  }
-  function set(patch) {
-    const next = { ...get(), ...patch };
-    try { localStorage.setItem(KEY, JSON.stringify(next)); } catch {}
-    return next;
-  }
-  // 기록·비밀번호는 그대로 두고 게임 설정만 기본값으로
-  function reset() { const { pin } = get(); return set({ ...DEFAULTS, pin }); }
-  return { get, set, reset, DEFAULTS };
+  return { best, clear, ranking, all, remove, removeAll };
 })();
 
 // 호스트 모드: 켜져 있으면 모든 라운드가 열리고 플레이 기록은 남지 않는다.
