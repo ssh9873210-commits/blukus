@@ -6,10 +6,12 @@
   const PALETTE = ['#e63946', '#2a9d8f', '#f4c430', '#8ecae6', '#ff8fab', '#52b788', '#f77f00', '#b388eb', '#f1faee', '#c1121f', '#a8dadc', '#ffd166'];
   const colorOf = p => PALETTE[p.uid % PALETTE.length];
 
-  // 산타 찬스: 블록을 채워주고 시간을 늘려준다.
-  // 1라운드부터 시작할 때만 3번으로 충전되고, 남은 횟수는 닉네임별로 기기에 저장된다.
+  // 찬스: 블록 2개를 제자리에 채우고, 시간 +15초, 1칸·2칸 블록을 트레이에 더해준다.
+  // 남은 횟수는 닉네임별로 기기에 저장되고, '새 게임'을 시작할 때만 3번으로 충전된다.
   const CHANCES = 3;
   const CHANCE_BONUS_SEC = 15;
+  const CHANCE_FILL = 2;              // 채워주는 블록 수
+  const CHANCE_GIFT = ['p1', 'p2'];   // 더해주는 블록
   const $ = id => document.getElementById(id);
   const boardEl = $('board'), trayEl = $('tray'), dragLayer = $('drag-layer');
 
@@ -101,8 +103,6 @@
     const open = DEV_UNLOCK || Host.isOn() ? PUZZLES.length : Math.min(PUZZLES.length, best + 1);
     $('levels-name').textContent = state.nickname;
     $('levels-progress').textContent = Host.isOn() ? '호스트 모드 · 기록 안 남음' : `${best} / ${PUZZLES.length} 클리어`;
-    const ch = Progress.chances(state.nickname);
-    $('levels-chance').textContent = Host.isOn() ? '' : `남은 산타 찬스 ${ch === null ? CHANCES : ch}번 · 1라운드부터 시작하면 ${CHANCES}번으로 충전돼요`;
     const grid = $('level-grid');
     grid.innerHTML = '';
     PUZZLES.forEach((pz, i) => {
@@ -118,13 +118,18 @@
     show('screen-levels');
   }
 
-  // 1라운드부터 시작하면 충전, 그 밖에는 저장된 남은 횟수를 이어 쓴다 (호스트는 저장 안 함)
-  function loadChances(idx) {
+  // 저장된 남은 찬스를 이어 쓴다 (처음 들어온 닉네임은 3번, 호스트는 저장 안 함)
+  function loadChances() {
     if (Host.isOn()) return CHANCES;
     const saved = Progress.chances(state.nickname);
-    const n = idx === 0 || saved === null ? CHANCES : saved;
-    Progress.setChances(state.nickname, n);
-    return n;
+    if (saved !== null) return saved;
+    Progress.setChances(state.nickname, CHANCES);
+    return CHANCES;
+  }
+  // 새 게임: 찬스를 3번으로 충전하고 1라운드부터
+  function newGame() {
+    if (!Host.isOn()) Progress.setChances(state.nickname, CHANCES);
+    startSession(0);
   }
   function saveChances() {
     if (!Host.isOn()) Progress.setChances(state.nickname, state.hints);
@@ -132,7 +137,7 @@
 
   // 고른 라운드부터 도전 시작 (힌트 3번 지급)
   function startSession(idx) {
-    state.hints = loadChances(idx);
+    state.hints = loadChances();
     updateHintButton();
     show('screen-game');
     startRound(idx);
@@ -189,7 +194,7 @@
     const idx = state.roundIdx;
     if (!Host.isOn()) Progress.clear(state.nickname, idx + 1);
     if (idx + 1 >= PUZZLES.length) {
-      setTimeout(() => modal('메리 크리스마스!', `${PUZZLES.length}라운드를 모두 완성했어요!`, [['라운드 선택', showLevels, true]]), 500);
+      setTimeout(() => modal('모두 완성!', `${PUZZLES.length}라운드를 모두 완성했어요!`, [['라운드 선택', showLevels, true]]), 500);
       return;
     }
     // 짧게 축하만 하고 다음 라운드로
@@ -267,18 +272,20 @@
   }
 
   // 라운드에 따라 한 번에 채워주는 블록 수: 1~10 → 1개, 11~20 → 2개, 21~30 → 3개
-  const hintBlocks = () => state.roundIdx < 10 ? 1 : state.roundIdx < 20 ? 2 : 3; // 21라운드 이상은 3개
 
   function useHint() {
     if (!state.playing || state.hints <= 0) return;
     const flash = new Set();
-    for (let i = 0; i < hintBlocks(); i++) {
+    for (let i = 0; i < CHANCE_FILL; i++) {
       const cells = hintOne();
       if (!cells) break;
       cells.forEach(c => flash.add(c.join(',')));
     }
-    if (!flash.size) return;
     state.hints--;
+    // 작은 블록 선물
+    for (const id of CHANCE_GIFT) {
+      state.pieces.push({ uid: state.pieces.length, id, cells: normalize(state.BASE[id]), pos: null, gift: true });
+    }
     saveChances();
     // 시간 보너스
     state.timeLeft += CHANCE_BONUS_SEC;
@@ -290,6 +297,7 @@
     updateHintButton();
     state.selected = null;
     state.flash = flash;
+    renderTray(); layout();   // 트레이가 늘어나도 화면에 맞게
     afterChange();
     state.flash = null;
   }
@@ -297,10 +305,9 @@
   // 지금 판과 가장 잘 맞는 해에서 블록 하나를 제자리에 놓고, 놓은 칸들을 돌려준다
   function hintOne() {
     const cellKey = cs => cs.map(c => c.join(',')).sort().join(';');
-    const placedRight = s => {
-      const p = state.pieces.find(q => q.id === s.id);
-      return p.pos && cellKey(p.cells.map(([x, y]) => [p.pos.x + x, p.pos.y + y])) === cellKey(s.cells);
-    };
+    const at = p => p.pos && cellKey(p.cells.map(([x, y]) => [p.pos.x + x, p.pos.y + y]));
+    // 같은 모양 블록이 여러 개일 수 있다(찬스로 받은 블록)
+    const placedRight = s => state.pieces.some(q => q.id === s.id && at(q) === cellKey(s.cells));
     // 지금 판과 가장 잘 맞는 해를 골라 그 해 기준으로 알려준다
     const empty = s => s.cells.filter(([x, y]) => state.grid[y][x] === 0).length;
     const score = sol => sol.filter(placedRight).length * 100 + sol.filter(s => !placedRight(s)).reduce((n, s) => n + empty(s), 0);
@@ -310,7 +317,8 @@
     // 아직 비어 있는 칸이 많은 자리부터 알려준다
     todo.sort((a, b) => empty(b) - empty(a));
     const s = todo[0];
-    const p = state.pieces.find(q => q.id === s.id);
+    const same = state.pieces.filter(q => q.id === s.id);
+    const p = same.find(q => !q.pos) || same[0];
     unplace(p);
     // 그 자리를 막고 있는 블록은 트레이로 돌려보낸다
     for (const [x, y] of s.cells) {
@@ -594,6 +602,7 @@
   });
   try { $('nickname').value = localStorage.getItem('blukus.nickname') || ''; } catch {}
   $('btn-home').onclick = toTitle;
+  $('btn-new').onclick = newGame;
   renderRanking();
   // 관리자 화면에서 기록·설정을 바꾸면 시작 화면을 다시 그린다
   window.Game = {

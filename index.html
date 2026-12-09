@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>Block Puzzle</title>
-  <meta name="claude:search" content="Block Puzzle: 크리스마스 분위기의 블록 퍼즐 웹 게임. 눈 내리는 초록 배경에서 블록을 돌리고 뒤집어 제시된 그림 모양을 빈틈없이 채운다. 50라운드와 라운드 선택, 제한시간, 블록을 채워주고 시간을 늘려주는 산타 찬스, 닉네임별 최고 라운드 랭킹과 선생님용 숨은 호스트 모드에서 랭킹 삭제와 모든 라운드 체험. 폴리오미노 조각 맞추기, 탱그램과 비슷한 실루엣 퍼즐.">
+  <meta name="claude:search" content="Block Puzzle: 크리스마스 분위기의 블록 퍼즐 웹 게임. 눈 내리는 초록 배경에서 블록을 돌리고 뒤집어 제시된 그림 모양을 빈틈없이 채운다. 50라운드와 라운드 선택, 제한시간, 블록을 채워주고 시간과 작은 블록을 더해주는 찬스, 닉네임별 최고 라운드 랭킹과 선생님용 숨은 호스트 모드에서 랭킹 삭제와 모든 라운드 체험. 폴리오미노 조각 맞추기, 탱그램과 비슷한 실루엣 퍼즐.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Jua&display=swap" rel="stylesheet">
@@ -43,7 +43,7 @@
       <div class="levels-progress" id="levels-progress"></div>
     </header>
     <h2 class="levels-title">라운드 선택</h2>
-    <p class="levels-chance" id="levels-chance"></p>
+    <button id="btn-new" class="btn primary new-game">새 게임</button>
     <div id="level-grid" class="level-grid"></div>
   </section>
 
@@ -59,7 +59,7 @@
       <div id="board" class="board"></div>
     </div>
     <div class="controls">
-      <button id="btn-hint" class="btn gold">산타 찬스 <span id="hint-count">3</span></button>
+      <button id="btn-hint" class="btn gold">찬스 <span id="hint-count">3</span></button>
       <button id="btn-reset" class="btn">다시 놓기</button>
       <button id="btn-quit" class="btn subtle">포기</button>
     </div>
@@ -91,9 +91,8 @@
         <li>필요한 것보다 블록이 몇 개 더 주어져요. 블록은 한 번씩만 쓸 수 있고, 남아도 괜찮아요.</li>
         <li>블록을 톡 누르면 옆에 돌리기·뒤집기 버튼이 나와요. 한 번 더 누르면 바로 돌아가요.</li>
         <li>끌고 있는 동안 다른 손가락으로 화면을 톡 치면 돌아가요.</li>
-        <li>키보드: <kbd>R</kbd> 돌리기, <kbd>F</kbd> 뒤집기, <kbd>H</kbd> 산타 찬스</li>
-        <li>막히면 <b>산타 찬스</b>! 블록을 제자리에 채워주고(라운드에 따라 1~3개) 시간도 15초 늘려줘요.</li>
-        <li>산타 찬스는 3번뿐이에요. 다시 도전하거나 라운드 선택으로 나가도 충전되지 않고, <b>1라운드부터 다시 시작할 때만</b> 3번으로 충전돼요.</li>
+        <li>키보드: <kbd>R</kbd> 돌리기, <kbd>F</kbd> 뒤집기, <kbd>H</kbd> 찬스</li>
+        <li>막히면 <b>찬스</b>! 블록 2개를 제자리에 채워주고, 시간 15초와 1칸·2칸 블록을 더해줘요.</li>
         <li>제한시간 안에 완성하지 못하면 실패! 깬 라운드는 기록돼서 다음에 그 다음 라운드부터 도전할 수 있어요.</li>
       </ul>
       <div class="modal-actions"><button class="btn primary" data-close>알겠어요</button></div>

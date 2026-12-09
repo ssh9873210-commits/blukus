@@ -37,7 +37,7 @@ const Progress = (() => {
       write(data);
     }
   }
-  // 남은 산타 찬스 (닉네임별로 기기에 저장, 기록이 없으면 null)
+  // 남은 찬스 (닉네임별로 기기에 저장, 기록이 없으면 null)
   function chances(name) {
     const r = read()[name];
     return r && typeof r.chances === 'number' ? r.chances : null;

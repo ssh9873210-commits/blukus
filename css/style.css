@@ -124,7 +124,7 @@ kbd { background: rgba(255,255,255,.15); border-radius: 6px; padding: 0 6px; fon
 .levels-name { font-size: 22px; }
 .levels-progress { color: var(--gold); font-size: 18px; white-space: nowrap; }
 .levels-title { margin: 6px 0 12px; font-size: clamp(26px, 4vh, 34px); font-weight: 400; text-shadow: 0 3px 0 var(--red); }
-.level-grid { --n: 10; width: min(720px, 100%, calc((100dvh - 170px) * 2)); display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: clamp(5px, 1vw, 10px); }
+.level-grid { --n: 10; width: min(720px, 100%, calc((100dvh - 230px) * 2)); display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: clamp(5px, 1vw, 10px); }
 .level { aspect-ratio: 1; border-radius: 30%; border: 0; font-size: clamp(16px, 2.6vw, 24px); cursor: pointer; display: grid; place-items: center; transition: transform .1s; }
 .level b { font-weight: 400; }
 .level.done { background: var(--gold); color: #4a2c00; box-shadow: inset 0 -4px 0 #b88a00; }
@@ -137,7 +137,7 @@ kbd { background: rgba(255,255,255,.15); border-radius: 6px; padding: 0 6px; fon
 .lock { width: 40%; height: 40%; background: rgba(255,255,255,.35);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V11a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z'/%3E%3C/svg%3E") center / contain no-repeat;
           mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V11a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z'/%3E%3C/svg%3E") center / contain no-repeat; }
-@media (max-width: 600px) { .level-grid { --n: 5; width: min(100%, calc((100dvh - 170px) / 2)); } }
+@media (max-width: 600px) { .level-grid { --n: 5; width: min(100%, calc((100dvh - 230px) / 2)); } }
 
 /* 선택한 블록 옆 도구 */
 .piece-tools { position: fixed; z-index: 60; display: flex; gap: 8px; padding: 6px; border-radius: 999px;
@@ -213,9 +213,8 @@ body:has(#screen-game.active) .host-badge, body:has(#screen-levels.active) .host
 .admin-list .lv { color: #5a6d62; font-size: 16px; white-space: nowrap; }
 .host-badge { cursor: pointer; }
 
-/* 산타 찬스 */
-.levels-chance { margin: -4px 0 12px; color: var(--muted); font-size: 16px; text-align: center; }
-.levels-chance:empty { display: none; }
+/* 찬스 */
+.new-game { margin: -2px 0 14px; min-width: 160px; }
 .hud-time { position: relative; }
 .time-plus { position: absolute; right: 100%; top: 0; margin-right: 8px; color: var(--gold); white-space: nowrap; opacity: 0; pointer-events: none; }
 .time-plus.show { animation: plus 1.4s ease forwards; }
