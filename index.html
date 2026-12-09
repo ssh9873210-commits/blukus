@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>BLUKUS 블록 퍼즐</title>
-  <meta name="claude:search" content="크리스마스 분위기의 블록 퍼즐 웹 게임. 눈 내리는 초록 배경에서 블록을 돌리고 뒤집어 제시된 그림 모양을 빈틈없이 채운다. 30라운드, 제한시간, 힌트, 닉네임과 도달 라운드 랭킹. 폴리오미노 조각 맞추기, 탱그램과 비슷한 실루엣 퍼즐.">
+  <meta name="claude:search" content="크리스마스 분위기의 블록 퍼즐 웹 게임. 눈 내리는 초록 배경에서 블록을 돌리고 뒤집어 제시된 그림 모양을 빈틈없이 채운다. 50라운드와 라운드 선택, 제한시간, 힌트, 닉네임과 도달 라운드 랭킹. 폴리오미노 조각 맞추기, 탱그램과 비슷한 실루엣 퍼즐.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
@@ -25,7 +25,7 @@
     <div class="ranking">
       <h2>랭킹</h2>
       <table>
-        <thead><tr><th>순위</th><th>닉네임</th><th>라운드</th></tr></thead>
+        <thead><tr><th>순위</th><th>닉네임</th><th>최고 라운드</th></tr></thead>
         <tbody id="ranking-body"></tbody>
       </table>
     </div>
@@ -38,16 +38,27 @@
         <li>블록을 톡 누르면 옆에 돌리기·뒤집기 버튼이 나와요. 한 번 더 누르면 바로 돌아가요.</li>
         <li>끌고 있는 동안 다른 손가락으로 화면을 톡 치면 돌아가요.</li>
         <li>키보드: <kbd>R</kbd> 돌리기, <kbd>F</kbd> 뒤집기, <kbd>H</kbd> 힌트</li>
-        <li>힌트는 게임 전체에서 3번. 라운드가 올라갈수록 블록을 더 많이(1~3개) 채워줘요.</li>
-        <li>제한시간 안에 완성하지 못하면 게임 오버!</li>
+        <li>힌트는 한 번 도전할 때 3번. 라운드가 올라갈수록 블록을 더 많이(1~3개) 채워줘요.</li>
+        <li>제한시간 안에 완성하지 못하면 실패! 깬 라운드는 기록돼서 다음에 그 다음 라운드부터 도전할 수 있어요.</li>
       </ul>
     </details>
+  </section>
+
+  <!-- 라운드 선택 화면 -->
+  <section id="screen-levels" class="screen">
+    <header class="levels-head">
+      <button id="btn-home" class="btn subtle">‹ 처음으로</button>
+      <div class="levels-name" id="levels-name"></div>
+      <div class="levels-progress" id="levels-progress"></div>
+    </header>
+    <h2 class="levels-title">라운드 선택</h2>
+    <div id="level-grid" class="level-grid"></div>
   </section>
 
   <!-- 게임 화면 -->
   <section id="screen-game" class="screen">
     <header class="hud">
-      <div class="hud-round">라운드 <b id="hud-round">1</b>/<span id="hud-total">30</span></div>
+      <div class="hud-round">라운드 <b id="hud-round">1</b>/<span id="hud-total">50</span></div>
       <div class="hud-name" id="hud-name"></div>
       <div class="hud-time"><span id="hud-time">60</span>초</div>
     </header>

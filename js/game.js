@@ -51,14 +51,14 @@
   }
 
   function renderRanking(highlight) {
-    const list = Ranking.load();
+    const list = Progress.ranking(10);
     const body = $('ranking-body');
     body.innerHTML = '';
     if (!list.length) { body.innerHTML = '<tr><td colspan="3" class="empty">아직 기록이 없어요</td></tr>'; return; }
     list.forEach((r, i) => {
       const tr = document.createElement('tr');
-      if (highlight && r.date === highlight) tr.className = 'me';
-      tr.innerHTML = `<td>${i + 1}</td><td></td><td>${r.cleared ? '30 👑' : r.round}</td>`;
+      if (highlight && r.name === highlight) tr.className = 'me';
+      tr.innerHTML = `<td>${i + 1}</td><td></td><td>${r.best >= PUZZLES.length ? r.best + ' 👑' : r.best}</td>`;
       tr.children[1].textContent = r.name;
       body.appendChild(tr);
     });
@@ -80,16 +80,45 @@
   }
 
   // ---------- 게임 흐름 ----------
-  function startGame(name) {
+  // 개발용: index.html?unlock=1 로 열면 모든 라운드 열림
+  const DEV_UNLOCK = new URLSearchParams(location.search).has('unlock');
+
+  function enter(name) {
     state.nickname = name;
     $('hud-name').textContent = name;
     $('hud-total').textContent = PUZZLES.length;
+    showLevels();
+  }
+
+  // ---------- 라운드 선택 ----------
+  function showLevels() {
+    stopTimer();
+    cancelDrag();
+    const best = Progress.best(state.nickname);
+    const open = DEV_UNLOCK ? PUZZLES.length : Math.min(PUZZLES.length, best + 1);
+    $('levels-name').textContent = state.nickname;
+    $('levels-progress').textContent = `${best} / ${PUZZLES.length} 클리어`;
+    const grid = $('level-grid');
+    grid.innerHTML = '';
+    PUZZLES.forEach((pz, i) => {
+      const b = document.createElement('button');
+      const n = i + 1;
+      b.className = 'level' + (n <= best ? ' done' : n <= open ? ' open' : ' locked') + (n === best + 1 ? ' next' : '');
+      b.disabled = n > open;
+      b.innerHTML = n > open ? '<span class="lock" aria-hidden="true"></span>' : `<b>${n}</b>`;
+      b.setAttribute('aria-label', n > open ? `${n}라운드 잠김` : `${n}라운드${n <= best ? ' 클리어' : ''}`);
+      b.onclick = () => startSession(i);
+      grid.appendChild(b);
+    });
+    show('screen-levels');
+  }
+
+  // 고른 라운드부터 도전 시작 (힌트 3번 지급)
+  function startSession(idx) {
     state.hints = HINTS_PER_GAME;
     updateHintButton();
     show('screen-game');
-    // 개발용: index.html?round=12 처럼 열면 해당 라운드부터 시작
-    const dev = parseInt(new URLSearchParams(location.search).get('round'), 10);
-    startRound(dev >= 1 && dev <= PUZZLES.length ? dev - 1 : 0);
+    startRound(idx);
   }
 
   function startRound(idx) {
@@ -140,9 +169,9 @@
     cancelDrag();
     boardEl.classList.add('solved');
     const idx = state.roundIdx;
+    Progress.clear(state.nickname, idx + 1);
     if (idx + 1 >= PUZZLES.length) {
-      const entry = saveRecord(PUZZLES.length, true);
-      setTimeout(() => modal('메리 크리스마스!', `${PUZZLES.length}라운드를 모두 완성했어요!`, [['처음으로', () => toTitle(entry), true]]), 500);
+      setTimeout(() => modal('메리 크리스마스!', `${PUZZLES.length}라운드를 모두 완성했어요!`, [['라운드 선택', showLevels, true]]), 500);
       return;
     }
     // 짧게 축하만 하고 다음 라운드로
@@ -154,22 +183,16 @@
   function gameOver(reason) {
     stopTimer();
     cancelDrag();
-    const reached = state.roundIdx + 1;
-    const entry = saveRecord(reached, false);
-    modal('게임 오버', `${reason}\n도달한 라운드: ${reached}`, [
-      ['처음으로', () => toTitle(entry)],
-      ['다시 하기', () => startGame(state.nickname), true],
+    modal(reason, '깬 라운드는 기록돼 있어요.', [
+      ['라운드 선택', showLevels],
+      ['다시 하기', () => startRound(state.roundIdx), true],
     ]);
   }
 
-  function saveRecord(round, cleared) {
-    return Ranking.add(state.nickname, round, cleared).date;
-  }
-
-  function toTitle(highlight) {
+  function toTitle() {
     stopTimer();
     show('screen-title');
-    renderRanking(highlight);
+    renderRanking(state.nickname);
   }
 
   // ---------- 배치 ----------
@@ -226,7 +249,7 @@
   }
 
   // 라운드에 따라 한 번에 채워주는 블록 수: 1~10 → 1개, 11~20 → 2개, 21~30 → 3개
-  const hintBlocks = () => state.roundIdx < 10 ? 1 : state.roundIdx < 20 ? 2 : 3;
+  const hintBlocks = () => state.roundIdx < 10 ? 1 : state.roundIdx < 20 ? 2 : 3; // 21라운드 이상은 3개
 
   function useHint() {
     if (!state.playing || state.hints <= 0) return;
@@ -282,15 +305,24 @@
   }
 
   // ---------- 렌더링 ----------
+  // 화면이 스크롤되지 않게: 트레이 블록 크기(--mini)를 큰 것부터 줄여 보며
+  // 남는 공간에 판이 충분히 크게 들어가는 조합을 고른다
   function layout() {
+    const root = document.documentElement.style;
     const wrap = $('board-wrap');
-    const availW = wrap.clientWidth - 16;
-    // 화면 높이에서 HUD·버튼·트레이 높이를 빼고 남는 공간에 판을 맞춘다
-    const used = trayEl.offsetHeight + document.querySelector('.controls').offsetHeight + 110;
-    const availH = Math.max(160, window.innerHeight - used);
-    state.cellSize = Math.max(18, Math.min(64, Math.floor(availW / state.W), Math.floor(availH / state.H)));
-    document.documentElement.style.setProperty('--cell', state.cellSize + 'px');
+    root.setProperty('--cell', '1px'); // 판을 접어 두고 남는 공간을 잰다
+    let pick = null;
+    for (const mini of [24, 22, 20, 18, 16, 14, 12, 10]) {
+      root.setProperty('--mini', mini + 'px');
+      const availW = wrap.clientWidth - 16, availH = wrap.clientHeight - 16;
+      const cell = Math.floor(Math.min(64, availW / state.W, availH / state.H));
+      pick = { mini, cell };
+      if (cell >= Math.max(24, mini * 2)) break;
+    }
+    state.cellSize = Math.max(10, pick.cell);
+    root.setProperty('--cell', state.cellSize + 'px');
   }
+
 
   function renderAll() { renderBoard(); renderTray(); positionTools(); }
 
@@ -517,9 +549,9 @@
   $('btn-quit').onclick = () => {
     if (!state.playing) return;
     stopTimer();
-    modal('포기할까요?', '현재 라운드까지 기록이 저장돼요.', [
-      ['계속하기', beginTimer],
-      ['포기', () => gameOver('포기했어요.'), true],
+    modal('그만할까요?', '깬 라운드는 기록돼 있어요.', [
+      ['계속하기', beginTimer, true],
+      ['라운드 선택', showLevels],
     ]);
   };
 
@@ -532,8 +564,9 @@
     const name = $('nickname').value.trim();
     if (!name) return;
     try { localStorage.setItem('blukus.nickname', name); } catch {}
-    startGame(name);
+    enter(name);
   });
   try { $('nickname').value = localStorage.getItem('blukus.nickname') || ''; } catch {}
+  $('btn-home').onclick = toTitle;
   renderRanking();
 })();
