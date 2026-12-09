@@ -95,9 +95,9 @@
     stopTimer();
     cancelDrag();
     const best = Progress.best(state.nickname);
-    const open = DEV_UNLOCK || Settings.get().unlockAll ? PUZZLES.length : Math.min(PUZZLES.length, best + 1);
+    const open = DEV_UNLOCK || Host.isOn() ? PUZZLES.length : Math.min(PUZZLES.length, best + 1);
     $('levels-name').textContent = state.nickname;
-    $('levels-progress').textContent = `${best} / ${PUZZLES.length} 클리어`;
+    $('levels-progress').textContent = Host.isOn() ? '호스트 모드 · 기록 안 남음' : `${best} / ${PUZZLES.length} 클리어`;
     const grid = $('level-grid');
     grid.innerHTML = '';
     PUZZLES.forEach((pz, i) => {
@@ -170,7 +170,7 @@
     cancelDrag();
     boardEl.classList.add('solved');
     const idx = state.roundIdx;
-    Progress.clear(state.nickname, idx + 1);
+    if (!Host.isOn()) Progress.clear(state.nickname, idx + 1);
     if (idx + 1 >= PUZZLES.length) {
       setTimeout(() => modal('메리 크리스마스!', `${PUZZLES.length}라운드를 모두 완성했어요!`, [['라운드 선택', showLevels, true]]), 500);
       return;
@@ -184,7 +184,7 @@
   function gameOver(reason) {
     stopTimer();
     cancelDrag();
-    modal(reason, '깬 라운드는 기록돼 있어요.', [
+    modal(reason, Host.isOn() ? '' : '깬 라운드는 기록돼 있어요.', [
       ['라운드 선택', showLevels],
       ['다시 하기', () => startRound(state.roundIdx), true],
     ]);
@@ -571,5 +571,9 @@
   $('btn-home').onclick = toTitle;
   renderRanking();
   // 관리자 화면에서 기록·설정을 바꾸면 시작 화면을 다시 그린다
-  window.Game = { refreshTitle: () => renderRanking(state.nickname) };
+  window.Game = {
+    refreshTitle: () => renderRanking(state.nickname),
+    // 호스트로 바로 라운드 선택 화면에 들어간다
+    enterAsHost: () => enter('호스트'),
+  };
 })();

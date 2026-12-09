@@ -73,7 +73,7 @@ const Progress = (() => {
 // 게임 설정 (관리자 화면에서 바꾼다)
 const Settings = (() => {
   const KEY = 'blukus.settings.v1';
-  const DEFAULTS = { hints: 3, timePct: 100, unlockAll: false, showRanking: true, pin: '1225' };
+  const DEFAULTS = { hints: 3, timePct: 100, showRanking: true, pin: '1225' };
   function get() {
     try { return { ...DEFAULTS, ...(JSON.parse(localStorage.getItem(KEY)) || {}) }; } catch { return { ...DEFAULTS }; }
   }
@@ -85,4 +85,17 @@ const Settings = (() => {
   // 기록·비밀번호는 그대로 두고 게임 설정만 기본값으로
   function reset() { const { pin } = get(); return set({ ...DEFAULTS, pin }); }
   return { get, set, reset, DEFAULTS };
+})();
+
+// 호스트 모드: 켜져 있으면 모든 라운드가 열리고 플레이 기록은 남지 않는다.
+// 이 탭을 닫으면 꺼진다 (sessionStorage).
+const Host = (() => {
+  const KEY = 'blukus.host';
+  let on = false;
+  try { on = sessionStorage.getItem(KEY) === '1'; } catch {}
+  function set(v) {
+    on = !!v;
+    try { v ? sessionStorage.setItem(KEY, '1') : sessionStorage.removeItem(KEY); } catch {}
+  }
+  return { isOn: () => on, set };
 })();

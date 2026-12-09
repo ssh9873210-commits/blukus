@@ -1,4 +1,4 @@
-// 게임 방법 팝업 + 관리자 화면 (기록 관리, 게임 설정)
+// 게임 방법 팝업 + 호스트 모드 (기록 관리, 모든 라운드 체험, 게임 설정)
 (() => {
   const $ = id => document.getElementById(id);
   const MAX_ROUND = window.PUZZLES.length;
@@ -18,8 +18,22 @@
 
   $('btn-howto').onclick = () => open('howto');
 
-  // ---------- 관리자 ----------
+  // ---------- 호스트 모드 ----------
+  function renderHost() { $('host-badge').classList.toggle('hidden', !Host.isOn()); }
+  function openPanel() {
+    $('admin-login').classList.add('hidden');
+    $('admin-panel').classList.remove('hidden');
+    showTab('records');
+    renderList();
+    renderSettings();
+    open('admin');
+  }
+  $('host-off').onclick = () => { Host.set(false); renderHost(); };
+  $('host-play').onclick = () => { close('admin'); window.Game.enterAsHost(); };
+  renderHost();
+
   $('btn-admin').onclick = () => {
+    if (Host.isOn()) { openPanel(); return; }
     $('admin-login').classList.remove('hidden');
     $('admin-panel').classList.add('hidden');
     $('admin-pin').value = '';
@@ -34,11 +48,9 @@
       $('admin-error').textContent = '비밀번호가 달라요';
       return;
     }
-    $('admin-login').classList.add('hidden');
-    $('admin-panel').classList.remove('hidden');
-    showTab('records');
-    renderList();
-    renderSettings();
+    Host.set(true);
+    renderHost();
+    openPanel();
   });
 
   function showTab(name) {
@@ -94,7 +106,6 @@
     const s = Settings.get();
     $('set-hints').textContent = s.hints + '번';
     $('set-time').textContent = s.timePct + '%';
-    $('set-unlock').checked = s.unlockAll;
     $('set-ranking').checked = s.showRanking;
     $('pin-msg').textContent = '숫자 4자리 이상';
     $('new-pin').value = '';
@@ -107,7 +118,6 @@
       renderSettings();
     };
   });
-  $('set-unlock').onchange = e => Settings.set({ unlockAll: e.target.checked });
   $('set-ranking').onchange = e => { Settings.set({ showRanking: e.target.checked }); changed(); };
   $('pin-form').addEventListener('submit', e => {
     e.preventDefault();
