@@ -155,7 +155,7 @@
   function newGame() {
     if (Host.isOn()) { hostBonus = []; startSession(0); return; }
     if (Progress.best(state.nickname) === 0) { Progress.reset(state.nickname, CHANCES); startSession(0); return; }
-    modal('새 게임을 시작할까요?', '지금까지 깬 라운드 기록이 지워지고 1라운드부터 다시 시작해요.', [
+    modal('새 게임을 시작할까요?', '1라운드부터 다시 시작하고 찬스가 3번으로 채워져요. 랭킹 기록은 그대로 남아요.', [
       ['취소', () => {}],
       ['새 게임', () => { Progress.reset(state.nickname, CHANCES); startSession(0); }, true],
     ]);

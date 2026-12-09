@@ -1,5 +1,6 @@
 // 진행 기록 + 랭킹 (이 기기의 브라우저 localStorage).
-// 닉네임별 기록: { best: 클리어한 최고 라운드, at: 달성 시각, chances: 남은 찬스, bonus: 받은 보너스 라운드들 }
+// 닉네임별 기록: { best: 지금 게임에서 깬 라운드, top: 랭킹용 역대 최고 라운드, at: top 달성 시각,
+//                 chances: 남은 찬스, bonus: 받은 보너스 라운드들 }
 // 서버 랭킹(구글 시트 등)으로 바꿀 땐 이 파일만 교체하면 된다.
 const Progress = (() => {
   const KEY = 'blukus.progress.v1';
@@ -30,17 +31,19 @@ const Progress = (() => {
     write(data);
   }
   const list = () => Object.entries(read())
-    .map(([name, r]) => ({ name, best: r.best || 0, at: r.at }))
+    .map(([name, r]) => ({ name, best: Math.max(r.top || 0, r.best || 0), at: r.at }))
     .filter(r => r.best > 0)
     .sort((a, b) => b.best - a.best || a.at - b.at);
 
   return {
     // 클리어한 최고 라운드 (없으면 0)
     best: name => (rec(name) || {}).best || 0,
-    // 라운드 클리어 기록: 더 높은 라운드일 때만 갱신
+    // 라운드 클리어 기록: 더 높은 라운드일 때만 갱신 (랭킹 최고 기록도 함께)
     clear(name, round) {
-      if ((rec(name) || {}).best >= round) return;
-      patch(name, { best: round, at: Date.now() });
+      const r = rec(name) || {};
+      if ((r.best || 0) >= round) return;
+      const top = Math.max(r.top || 0, r.best || 0);
+      patch(name, round > top ? { best: round, top: round, at: Date.now() } : { best: round, top });
     },
     // 남은 찬스 (기록이 없으면 null)
     chances(name) {
@@ -51,8 +54,11 @@ const Progress = (() => {
     // 이번 게임에서 이미 받은 보너스 라운드들 (새 게임 때 비운다)
     bonus: name => (rec(name) || {}).bonus || [],
     setBonus: (name, arr) => patch(name, { bonus: arr }),
-    // 새 게임: 깬 라운드·찬스·보너스를 모두 처음 상태로 (랭킹에서도 빠진다)
-    reset: (name, chances) => patch(name, { best: 0, at: Date.now(), chances, bonus: [] }),
+    // 새 게임: 깬 라운드·찬스·보너스만 처음 상태로. 랭킹 최고 기록(top)은 그대로 남는다
+    reset(name, chances) {
+      const r = rec(name) || {};
+      patch(name, { top: Math.max(r.top || 0, r.best || 0), best: 0, chances, bonus: [] });
+    },
     // 랭킹: 높은 라운드 순, 같으면 먼저 달성한 사람 먼저
     ranking: (limit = 10) => list().slice(0, limit),
     // 호스트용
