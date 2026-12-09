@@ -72,9 +72,9 @@ button, input { font: inherit; }
 .ranking td:last-child, .ranking th:last-child { text-align: right; }
 .ranking tr.me td { color: var(--red); }
 .ranking .empty { color: #8a9a90; text-align: center !important; }
-.howto { width: min(440px, 100%); margin-top: 20px; color: var(--muted); font-size: 16px; }
-.howto summary { cursor: pointer; font-size: 18px; }
-.howto li { margin: 4px 0; }
+
+
+
 kbd { background: rgba(255,255,255,.15); border-radius: 6px; padding: 0 6px; font-family: inherit; }
 
 /* 게임 화면 */
@@ -172,3 +172,47 @@ kbd { background: rgba(255,255,255,.15); border-radius: 6px; padding: 0 6px; fon
 @media (prefers-reduced-motion: reduce) {
   .garland, .level.next, .hud-time.warn, .cheer.show, .cell.hinted, .board.solved .cell.filled { animation: none; }
 }
+
+/* 시작 화면 링크, 공통 */
+.hidden { display: none !important; }
+.title-links { display: flex; gap: 10px; align-items: center; margin-top: 18px; }
+.btn.small { min-height: 40px; padding: 6px 14px; font-size: 16px; }
+.btn.wide { width: 100%; margin-top: 12px; }
+.btn.danger { background: #fff0f1; border-color: #f3b6bc; color: var(--red); }
+.btn.armed { background: var(--red); border-color: var(--red); color: #fff; }
+
+/* 게임 방법 / 관리자 팝업 */
+.howto-box, .admin-box { width: min(500px, 94vw); max-height: 88vh; max-height: 88dvh; overflow-y: auto; text-align: left; }
+.howto-box h2, .admin-box h2 { text-align: center; }
+.howto-box ul { margin: 12px 0 0; padding-left: 20px; color: #3d5246; font-size: 17px; line-height: 1.5; }
+.howto-box li { margin: 6px 0; }
+.howto-box kbd { background: #eef3ef; }
+.admin-login { text-align: center; }
+.admin-login input, .pin-change input { width: 100%; padding: 12px 14px; border-radius: 14px; border: 2px solid #dbe5de; font-size: 18px; text-align: center; color: #234; }
+.admin-login input:focus, .pin-change input:focus { outline: none; border-color: var(--gold); }
+.admin-error { color: var(--red) !important; min-height: 1.4em; }
+.note { font-size: 15px !important; text-align: left; }
+.tabs { display: flex; gap: 6px; background: #eef3ef; border-radius: 999px; padding: 4px; margin: 8px 0 10px; }
+.tab { flex: 1; min-height: 44px; border: 0; border-radius: 999px; background: transparent; color: #5a6d62; font-size: 17px; cursor: pointer; }
+.tab.active { background: var(--red); color: #fff; }
+.admin-list { list-style: none; margin: 0; padding: 0; }
+.admin-list li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 2px dashed #e3e9e5; }
+.admin-list li.empty { justify-content: center; color: #8a9a90; }
+.admin-list .who { flex: 1; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stepper { display: flex; align-items: center; gap: 4px; }
+.stepper button { width: 40px; height: 40px; border-radius: 50%; border: 0; background: #eef3ef; color: #234; font-size: 22px; cursor: pointer; }
+.stepper button:active { transform: scale(.9); }
+.stepper output { min-width: 56px; text-align: center; font-size: 18px; color: #234; }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 2px dashed #e3e9e5; cursor: default; }
+.set-row b { display: block; font-weight: 400; font-size: 18px; color: #234; }
+.set-row small { display: block; color: #7a8c81; font-size: 14px; }
+.pin-change { display: flex; gap: 6px; width: 200px; }
+.switch { appearance: none; -webkit-appearance: none; flex: none; width: 56px; height: 32px; border-radius: 999px; background: #d5ddd8; position: relative; cursor: pointer; transition: background .15s; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.2); transition: left .15s; }
+.switch:checked { background: #1f7a4d; }
+.switch:checked::after { left: 27px; }
+.switch:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+@media (max-width: 420px) { .set-row { flex-wrap: wrap; } .pin-change { width: 100%; } }
+.modal-box .btn.danger { background: #fff0f1; border-color: #f3b6bc; color: var(--red); }
+.modal-box .btn.armed { background: var(--red); border-color: var(--red); color: #fff; }
+.pin-change .btn { flex: none; white-space: nowrap; }

@@ -6,7 +6,6 @@
   const PALETTE = ['#e63946', '#2a9d8f', '#f4c430', '#8ecae6', '#ff8fab', '#52b788', '#f77f00', '#b388eb', '#f1faee', '#c1121f', '#a8dadc', '#ffd166'];
   const colorOf = p => PALETTE[p.uid % PALETTE.length];
 
-  const HINTS_PER_GAME = 3;
   const $ = id => document.getElementById(id);
   const boardEl = $('board'), trayEl = $('tray'), dragLayer = $('drag-layer');
 
@@ -51,6 +50,7 @@
   }
 
   function renderRanking(highlight) {
+    $('ranking-box').classList.toggle('hidden', !Settings.get().showRanking);
     const list = Progress.ranking(10);
     const body = $('ranking-body');
     body.innerHTML = '';
@@ -95,7 +95,7 @@
     stopTimer();
     cancelDrag();
     const best = Progress.best(state.nickname);
-    const open = DEV_UNLOCK ? PUZZLES.length : Math.min(PUZZLES.length, best + 1);
+    const open = DEV_UNLOCK || Settings.get().unlockAll ? PUZZLES.length : Math.min(PUZZLES.length, best + 1);
     $('levels-name').textContent = state.nickname;
     $('levels-progress').textContent = `${best} / ${PUZZLES.length} 클리어`;
     const grid = $('level-grid');
@@ -115,7 +115,7 @@
 
   // 고른 라운드부터 도전 시작 (힌트 3번 지급)
   function startSession(idx) {
-    state.hints = HINTS_PER_GAME;
+    state.hints = Settings.get().hints;
     updateHintButton();
     show('screen-game');
     startRound(idx);
@@ -130,7 +130,8 @@
     // 필요한 블록 + 여분 블록
     state.pieces = pz.pieces.map((id, uid) => ({ uid, id, cells: normalize(state.BASE[id]), pos: null }));
     state.selected = null;
-    state.timeLeft = pz.time;
+    state.timeLimit = Math.max(10, Math.round(pz.time * Settings.get().timePct / 100));
+    state.timeLeft = state.timeLimit;
     $('hud-round').textContent = idx + 1;
     boardEl.classList.remove('solved');
     renderTray();
@@ -157,7 +158,7 @@
   }
   function updateTime() {
     const t = Math.ceil(state.timeLeft);
-    const ratio = state.timeLeft / state.puzzle.time;
+    const ratio = state.timeLeft / state.timeLimit;
     $('hud-time').textContent = t;
     $('hud-time').parentElement.classList.toggle('warn', ratio < 0.2);
     $('timebar-fill').style.width = (ratio * 100) + '%';
@@ -569,4 +570,6 @@
   try { $('nickname').value = localStorage.getItem('blukus.nickname') || ''; } catch {}
   $('btn-home').onclick = toTitle;
   renderRanking();
+  // 관리자 화면에서 기록·설정을 바꾸면 시작 화면을 다시 그린다
+  window.Game = { refreshTitle: () => renderRanking(state.nickname) };
 })();

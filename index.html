@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <title>BLUKUS 블록 퍼즐</title>
-  <meta name="claude:search" content="크리스마스 분위기의 블록 퍼즐 웹 게임. 눈 내리는 초록 배경에서 블록을 돌리고 뒤집어 제시된 그림 모양을 빈틈없이 채운다. 50라운드와 라운드 선택, 제한시간, 힌트, 닉네임과 도달 라운드 랭킹. 폴리오미노 조각 맞추기, 탱그램과 비슷한 실루엣 퍼즐.">
+  <title>블록퀴즈</title>
+  <meta name="claude:search" content="블록퀴즈: 크리스마스 분위기의 블록 퍼즐 웹 게임. 눈 내리는 초록 배경에서 블록을 돌리고 뒤집어 제시된 그림 모양을 빈틈없이 채운다. 50라운드와 라운드 선택, 제한시간, 힌트, 닉네임별 최고 라운드 랭킹과 기록을 지우는 관리자 화면. 폴리오미노 조각 맞추기, 탱그램과 비슷한 실루엣 퍼즐.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
@@ -16,32 +16,23 @@
 
   <!-- 시작 화면 -->
   <section id="screen-title" class="screen active">
-    <h1 class="logo">BLUKUS</h1>
-    <p class="subtitle">블록을 돌리고 뒤집어서 그림을 완성하세요</p>
+    <h1 class="logo">블록퀴즈</h1>
+    <p class="subtitle">블록을 이용해 그림 완성하기</p>
     <form id="start-form" class="start-form">
       <input id="nickname" type="text" maxlength="12" placeholder="닉네임" autocomplete="off" required>
       <button type="submit" class="btn primary">게임 시작</button>
     </form>
-    <div class="ranking">
+    <div class="ranking" id="ranking-box">
       <h2>랭킹</h2>
       <table>
         <thead><tr><th>순위</th><th>닉네임</th><th>최고 라운드</th></tr></thead>
         <tbody id="ranking-body"></tbody>
       </table>
     </div>
-    <details class="howto">
-      <summary>게임 방법</summary>
-      <ul>
-        <li>블록을 끌어다 판 위에 놓아 그림을 빈틈없이 채우세요.</li>
-        <li>정해진 정답은 없어요. 어떤 조합이든 그림만 꽉 채우면 완성!</li>
-        <li>필요한 것보다 블록이 몇 개 더 주어져요. 블록은 한 번씩만 쓸 수 있고, 남아도 괜찮아요.</li>
-        <li>블록을 톡 누르면 옆에 돌리기·뒤집기 버튼이 나와요. 한 번 더 누르면 바로 돌아가요.</li>
-        <li>끌고 있는 동안 다른 손가락으로 화면을 톡 치면 돌아가요.</li>
-        <li>키보드: <kbd>R</kbd> 돌리기, <kbd>F</kbd> 뒤집기, <kbd>H</kbd> 힌트</li>
-        <li>힌트는 한 번 도전할 때 3번. 라운드가 올라갈수록 블록을 더 많이(1~3개) 채워줘요.</li>
-        <li>제한시간 안에 완성하지 못하면 실패! 깬 라운드는 기록돼서 다음에 그 다음 라운드부터 도전할 수 있어요.</li>
-      </ul>
-    </details>
+    <div class="title-links">
+      <button id="btn-howto" class="btn">게임 방법</button>
+      <button id="btn-admin" class="btn subtle small">관리자</button>
+    </div>
   </section>
 
   <!-- 라운드 선택 화면 -->
@@ -89,6 +80,80 @@
 
   <div id="cheer" class="cheer hidden">완성!</div>
 
+  <!-- 게임 방법 팝업 -->
+  <div id="howto" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="howto-title">
+    <div class="modal-box howto-box">
+      <h2 id="howto-title">게임 방법</h2>
+      <ul>
+        <li>블록을 끌어다 판 위에 놓아 그림을 빈틈없이 채우세요.</li>
+        <li>정해진 정답은 없어요. 어떤 조합이든 그림만 꽉 채우면 완성!</li>
+        <li>필요한 것보다 블록이 몇 개 더 주어져요. 블록은 한 번씩만 쓸 수 있고, 남아도 괜찮아요.</li>
+        <li>블록을 톡 누르면 옆에 돌리기·뒤집기 버튼이 나와요. 한 번 더 누르면 바로 돌아가요.</li>
+        <li>끌고 있는 동안 다른 손가락으로 화면을 톡 치면 돌아가요.</li>
+        <li>키보드: <kbd>R</kbd> 돌리기, <kbd>F</kbd> 뒤집기, <kbd>H</kbd> 힌트</li>
+        <li>힌트는 한 번 도전할 때 3번. 라운드가 올라갈수록 블록을 더 많이(1~3개) 채워줘요.</li>
+        <li>제한시간 안에 완성하지 못하면 실패! 깬 라운드는 기록돼서 다음에 그 다음 라운드부터 도전할 수 있어요.</li>
+      </ul>
+      <div class="modal-actions"><button class="btn primary" data-close>알겠어요</button></div>
+    </div>
+  </div>
+
+  <!-- 관리자 팝업 -->
+  <div id="admin" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="admin-title">
+    <div class="modal-box admin-box">
+      <h2 id="admin-title">관리자</h2>
+      <form id="admin-login" class="admin-login">
+        <p>비밀번호를 입력하세요</p>
+        <input id="admin-pin" type="password" inputmode="numeric" autocomplete="off" placeholder="비밀번호">
+        <p id="admin-error" class="admin-error"></p>
+        <div class="modal-actions">
+          <button type="button" class="btn" data-close>닫기</button>
+          <button type="submit" class="btn primary">확인</button>
+        </div>
+      </form>
+      <div id="admin-panel" class="admin-panel hidden">
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab active" data-tab="records" role="tab">기록 관리</button>
+          <button type="button" class="tab" data-tab="settings" role="tab">게임 설정</button>
+        </div>
+
+        <div class="tab-page" data-page="records">
+          <p class="note">이 기기에 저장된 닉네임별 기록이에요. 라운드를 고치거나 지울 수 있어요. 지우면 그 닉네임의 진행 기록도 사라져요.</p>
+          <ul id="admin-list" class="admin-list"></ul>
+          <button type="button" id="admin-clear" class="btn danger wide">전체 기록 삭제</button>
+        </div>
+
+        <div class="tab-page hidden" data-page="settings">
+          <div class="set-row">
+            <div><b>힌트 횟수</b><small>한 번 도전할 때 쓸 수 있는 힌트</small></div>
+            <div class="stepper"><button type="button" data-step="hints" data-d="-1">−</button><output id="set-hints"></output><button type="button" data-step="hints" data-d="1">+</button></div>
+          </div>
+          <div class="set-row">
+            <div><b>제한시간</b><small>모든 라운드 시간에 곱해져요</small></div>
+            <div class="stepper"><button type="button" data-step="time" data-d="-10">−</button><output id="set-time"></output><button type="button" data-step="time" data-d="10">+</button></div>
+          </div>
+          <label class="set-row">
+            <div><b>모든 라운드 열기</b><small>잠긴 라운드 없이 모두 고를 수 있어요</small></div>
+            <input type="checkbox" id="set-unlock" class="switch">
+          </label>
+          <label class="set-row">
+            <div><b>시작 화면에 랭킹 보이기</b></div>
+            <input type="checkbox" id="set-ranking" class="switch">
+          </label>
+          <form id="pin-form" class="set-row">
+            <div><b>관리자 비밀번호 바꾸기</b><small id="pin-msg">숫자 4자리 이상</small></div>
+            <div class="pin-change"><input id="new-pin" type="password" inputmode="numeric" autocomplete="off" placeholder="새 비밀번호"><button type="submit" class="btn small">변경</button></div>
+          </form>
+          <button type="button" id="set-reset" class="btn wide">설정 기본값으로</button>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn primary" data-close>닫기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- 팝업 -->
   <div id="modal" class="modal hidden">
     <div class="modal-box">
@@ -105,5 +170,6 @@
   <script src="js/ranking.js"></script>
   <script src="js/snow.js"></script>
   <script src="js/game.js"></script>
+  <script src="js/admin.js"></script>
 </body>
 </html>
