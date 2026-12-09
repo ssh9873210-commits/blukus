@@ -77,8 +77,20 @@
     document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
   }
 
-  function renderRanking(highlight) {
-    const list = Progress.ranking(10);
+  // 온라인 랭킹을 불러오고, 안 되면 이 기기 기록으로 보여 준다
+  let rankingReq = 0;
+  async function renderRanking(highlight) {
+    const req = ++rankingReq;
+    const note = $('ranking-note');
+    if (!Online.enabled) { drawRanking(Progress.ranking(10), highlight); return; }
+    if (!$('ranking-body').children.length) $('ranking-body').innerHTML = '<tr><td colspan="3" class="empty">불러오는 중…</td></tr>';
+    let list = null;
+    try { await Online.flush(); list = await Online.ranking(10); } catch {}
+    if (req !== rankingReq) return; // 더 새 요청이 있으면 버린다
+    note.textContent = list ? '' : '인터넷 연결이 안 돼서 이 기기 기록만 보여요';
+    drawRanking(list || Progress.ranking(10), highlight);
+  }
+  function drawRanking(list, highlight) {
     const body = $('ranking-body');
     body.innerHTML = '';
     if (!list.length) { body.innerHTML = '<tr><td colspan="3" class="empty">아직 기록이 없어요</td></tr>'; return; }
@@ -238,7 +250,7 @@
     cancelDrag();
     el.board.classList.add('solved');
     const idx = state.roundIdx;
-    if (!Host.isOn()) Progress.clear(state.nickname, idx + 1);
+    if (!Host.isOn()) { Progress.clear(state.nickname, idx + 1); Online.submit(state.nickname, idx + 1); }
     if (idx + 1 >= PUZZLES.length) {
       Sound.play('win');
       setTimeout(() => modal('모두 완성!', `${PUZZLES.length}라운드를 모두 완성했어요!`, [['라운드 선택', showLevels, true]]), 500);
