@@ -24,6 +24,7 @@
   const CHANCE_FILL = 2;
   const CHANCE_GIFT = ['p1', 'p2'];
   const BONUS_ROUNDS = [20, 30, 40];
+  const RANK_LIMIT = 15; // 시작 화면 랭킹에 보여 줄 인원
 
   const $ = id => document.getElementById(id);
   const el = {
@@ -82,13 +83,13 @@
   async function renderRanking(highlight) {
     const req = ++rankingReq;
     const note = $('ranking-note');
-    if (!Online.enabled) { drawRanking(Progress.ranking(10), highlight); return; }
+    if (!Online.enabled) { drawRanking(Progress.ranking(RANK_LIMIT), highlight); return; }
     if (!$('ranking-body').children.length) $('ranking-body').innerHTML = '<tr><td colspan="3" class="empty">불러오는 중…</td></tr>';
     let list = null;
-    try { await Online.flush(); list = await Online.ranking(10); } catch {}
+    try { await Online.flush(); list = await Online.ranking(RANK_LIMIT); } catch {}
     if (req !== rankingReq) return; // 더 새 요청이 있으면 버린다
     note.textContent = list ? '' : '인터넷 연결이 안 돼서 이 기기 기록만 보여요';
-    drawRanking(list || Progress.ranking(10), highlight);
+    drawRanking(list || Progress.ranking(RANK_LIMIT), highlight);
   }
   function drawRanking(list, highlight) {
     const body = $('ranking-body');
