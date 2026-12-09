@@ -51,6 +51,8 @@ const Progress = (() => {
     // 이번 게임에서 이미 받은 보너스 라운드들 (새 게임 때 비운다)
     bonus: name => (rec(name) || {}).bonus || [],
     setBonus: (name, arr) => patch(name, { bonus: arr }),
+    // 새 게임: 깬 라운드·찬스·보너스를 모두 처음 상태로 (랭킹에서도 빠진다)
+    reset: (name, chances) => patch(name, { best: 0, at: Date.now(), chances, bonus: [] }),
     // 랭킹: 높은 라운드 순, 같으면 먼저 달성한 사람 먼저
     ranking: (limit = 10) => list().slice(0, limit),
     // 호스트용

@@ -208,10 +208,7 @@ kbd { background: rgba(255,255,255,.15); border-radius: 6px; padding: 0 6px; fon
 .note.center { text-align: center; margin: 6px 0 0; }
 body:has(#screen-game.active) .host-badge, body:has(#screen-levels.active) .host-badge { display: none; }
 
-.title-actions { display: flex; gap: 10px; margin-top: 18px; }
-.sound-toggle { min-width: 48px; padding: 10px 14px; }
-.sound-toggle .ico::before { content: "🔔"; }
-.sound-toggle.off .ico::before { content: "🔕"; }
+.howto-btn { margin-top: 18px; }
 .panel-sub { margin: 18px 0 4px; font-size: 20px; font-weight: 400; color: #234; }
 .admin-list .lv { color: #5a6d62; font-size: 16px; white-space: nowrap; }
 .host-badge { cursor: pointer; }

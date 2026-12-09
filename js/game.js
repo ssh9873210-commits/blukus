@@ -151,11 +151,14 @@
   function saveChances() {
     if (!Host.isOn()) Progress.setChances(state.nickname, state.hints);
   }
-  // 새 게임: 찬스 3번 충전, 보너스 기록 초기화, 1라운드부터
+  // 새 게임: 같은 닉네임이라도 처음부터. 깬 라운드 기록·찬스·보너스를 모두 초기화하고 1라운드부터
   function newGame() {
-    if (Host.isOn()) hostBonus = [];
-    else { Progress.setChances(state.nickname, CHANCES); Progress.setBonus(state.nickname, []); }
-    startSession(0);
+    if (Host.isOn()) { hostBonus = []; startSession(0); return; }
+    if (Progress.best(state.nickname) === 0) { Progress.reset(state.nickname, CHANCES); startSession(0); return; }
+    modal('새 게임을 시작할까요?', '지금까지 깬 라운드 기록이 지워지고 1라운드부터 다시 시작해요.', [
+      ['취소', () => {}],
+      ['새 게임', () => { Progress.reset(state.nickname, CHANCES); startSession(0); }, true],
+    ]);
   }
   // 20·30·40라운드에 (이번 게임에서 처음) 도달하면 찬스 +1
   function grantBonus(round) {
@@ -652,12 +655,6 @@
   // 웹폰트가 늦게 로드되면 판 크기를 다시 잡는다
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (state.puzzle) { layout(); renderAll(); } });
 
-  // 소리 켜기/끄기 버튼
-  document.querySelectorAll('.sound-toggle').forEach(b => { b.onclick = () => Sound.toggle(); });
-  Sound.onChange(on => document.querySelectorAll('.sound-toggle').forEach(b => {
-    b.classList.toggle('off', !on);
-    b.setAttribute('aria-label', on ? '소리 끄기' : '소리 켜기');
-  }));
 
   $('start-form').addEventListener('submit', e => {
     e.preventDefault();

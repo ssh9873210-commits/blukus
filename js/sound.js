@@ -1,10 +1,8 @@
 // 배경음악과 효과음. 음원 파일 없이 Web Audio로 직접 합성한다 (용량 0).
 // 배경음악: 'Jingle Bells' 후렴 (1857년 곡, 저작권 만료)을 오르골 소리로.
 const Sound = (() => {
-  const KEY = 'blukus.sound';
   let ctx = null, master = null, musicBus = null, sfxBus = null;
-  let on = true;
-  try { on = localStorage.getItem(KEY) !== 'off'; } catch {}
+  try { localStorage.removeItem('blukus.sound'); } catch {} // 예전 켜기/끄기 설정 정리
 
   // 브라우저는 사용자가 화면을 누른 뒤에만 소리를 낼 수 있다
   function init() {
@@ -12,7 +10,7 @@ const Sound = (() => {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;
     ctx = new AC();
-    master = ctx.createGain(); master.gain.value = on ? 1 : 0; master.connect(ctx.destination);
+    master = ctx.createGain(); master.gain.value = 1; master.connect(ctx.destination);
     musicBus = ctx.createGain(); musicBus.gain.value = 0.11; musicBus.connect(master);
     sfxBus = ctx.createGain(); sfxBus.gain.value = 0.32; sfxBus.connect(master);
     return true;
@@ -114,12 +112,12 @@ const Sound = (() => {
     win: t => [72, 76, 79, 84, 79, 84, 88, 91, 96].forEach((n, i) => bell(sfxBus, n, t + i * 0.11, 1.2, 0.5)),
   };
   function play(name) {
-    if (!on || !ctx || !SFX[name]) return;
+    if (!ctx || !SFX[name]) return;
     SFX[name](ctx.currentTime + 0.01);
   }
 
   // 화면을 처음 누를 때 음악 시작
-  function unlock() { init(); if (on) startMusic(); }
+  function unlock() { init(); startMusic(); }
   addEventListener('pointerdown', unlock, { once: true });
   addEventListener('keydown', unlock, { once: true });
   // 다른 탭으로 가면 소리 멈춤
@@ -128,18 +126,5 @@ const Sound = (() => {
     document.hidden ? ctx.suspend() : ctx.resume();
   });
 
-  const listeners = [];
-  function setOn(v) {
-    on = v;
-    try { localStorage.setItem(KEY, v ? 'on' : 'off'); } catch {}
-    if (v) { init(); startMusic(); }
-    if (master) master.gain.setTargetAtTime(v ? 1 : 0, ctx.currentTime, 0.05);
-    listeners.forEach(fn => fn(on));
-  }
-  return {
-    play,
-    isOn: () => on,
-    toggle: () => setOn(!on),
-    onChange: fn => { listeners.push(fn); fn(on); },
-  };
+  return { play };
 })();
