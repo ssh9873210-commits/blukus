@@ -92,7 +92,7 @@
     let list;
     if (online()) {
       ul.innerHTML = '<li class="empty">불러오는 중…</li>';
-      try { list = await Online.ranking(500); }
+      try { list = await Online.ranking(1000, true); }
       catch { ul.innerHTML = '<li class="empty">랭킹을 불러오지 못했어요</li>'; return; }
     } else list = Progress.all();
     ul.innerHTML = '';

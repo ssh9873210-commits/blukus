@@ -21,10 +21,12 @@
   <section id="screen-title" class="screen active">
     <h1 class="logo" id="logo"><span>BLOCK</span> <span>PUZZLE</span></h1>
     <p class="subtitle">블록을 이용해 그림 완성하기</p>
-    <form id="start-form" class="start-form">
+    <form id="start-form" class="start-form" novalidate>
       <input id="nickname" type="text" maxlength="12" placeholder="닉네임" autocomplete="off" required>
+      <input id="pin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="비밀번호" autocomplete="off" aria-label="비밀번호 숫자 4자리" required>
       <button type="submit" class="btn primary">게임 시작</button>
     </form>
+    <p id="start-error" class="start-error" aria-live="polite"></p>
     <div class="ranking" id="ranking-box">
       <h2>랭킹</h2>
       <div class="ranking-scroll"><table>
@@ -87,6 +89,7 @@
     <div class="modal-box howto-box">
       <h2 id="howto-title">게임 방법</h2>
       <ul>
+        <li>닉네임과 비밀번호 숫자 4자리로 시작해요. 처음 쓰는 닉네임이면 그 비밀번호로 만들어지고, 다음부터는 같은 비밀번호로 들어와요.</li>
         <li>블록을 끌어다 판 위에 놓아 그림을 빈틈없이 채우세요.</li>
         <li>정해진 정답은 없어요. 어떤 조합이든 그림만 꽉 채우면 완성!</li>
         <li>필요한 것보다 블록이 몇 개 더 주어져요. 블록은 한 번씩만 쓸 수 있고, 남아도 괜찮아요.</li>

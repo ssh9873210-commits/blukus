@@ -37,6 +37,7 @@
 
   const state = {
     nickname: '',
+    pin: null,       // 닉네임 비밀번호 (온라인 랭킹 기록용, 저장하지 않음)
     roundIdx: 0,
     puzzle: null,
     W: 0, H: 0,
@@ -251,7 +252,7 @@
     cancelDrag();
     el.board.classList.add('solved');
     const idx = state.roundIdx;
-    if (!Host.isOn()) { Progress.clear(state.nickname, idx + 1); Online.submit(state.nickname, idx + 1); }
+    if (!Host.isOn()) { Progress.clear(state.nickname, idx + 1); Online.submit(state.nickname, state.pin, idx + 1); }
     if (idx + 1 >= PUZZLES.length) {
       Sound.play('win');
       setTimeout(() => modal('모두 완성!', `${PUZZLES.length}라운드를 모두 완성했어요!`, [['라운드 선택', showLevels, true]]), 500);
@@ -669,12 +670,49 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (state.puzzle) { layout(); renderAll(); } });
 
 
-  $('start-form').addEventListener('submit', e => {
-    e.preventDefault();
-    const name = $('nickname').value.trim();
-    if (!name) return;
+  // 시작: 닉네임 + 비밀번호 4자리. 처음 쓰는 닉네임이면 그 비밀번호로 만들고,
+  // 이미 있는 닉네임이면 비밀번호가 맞아야 들어간다 (다른 사람이 같은 닉네임을 못 쓰게)
+  const startError = msg => { $('start-error').textContent = msg; };
+  function go(name, pin) {
+    state.pin = pin;
+    $('pin').value = '';
+    startError('');
     try { localStorage.setItem('blukus.nickname', name); } catch {}
     enter(name);
+  }
+  let checking = false;
+  $('start-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = $('nickname').value.trim(), pin = $('pin').value;
+    if (checking) return;
+    if (!name) { startError('닉네임을 입력해 주세요'); $('nickname').focus(); return; }
+    if (!/^[0-9]{4}$/.test(pin)) { startError('비밀번호는 숫자 4자리예요'); $('pin').focus(); return; }
+    if (!Online.enabled) { go(name, pin); return; }
+    checking = true;
+    startError('확인 중…');
+    let res;
+    try { res = await Online.claim(name, pin, false); } catch { res = 'offline'; }
+    checking = false;
+    if (res === 'ok') go(name, pin);
+    else if (res === 'absent') {
+      startError('');
+      modal('처음 쓰는 닉네임이에요', `'${name}' 닉네임을 비밀번호 ${pin}(으)로 만들까요?\n다음에 들어올 때 이 비밀번호가 필요해요.`, [
+        ['다시 입력', () => $('pin').focus()],
+        ['만들기', async () => {
+          let r;
+          try { r = await Online.claim(name, pin, true); } catch { r = 'offline'; }
+          if (r === 'new' || r === 'ok') go(name, pin);
+          else if (r === 'offline') { startError('인터넷 연결을 확인해 주세요'); }
+          else startError('방금 다른 사람이 이 닉네임을 만들었어요. 다른 닉네임을 써 주세요');
+        }, true],
+      ]);
+    }
+    else if (res === 'wrong') { startError('비밀번호가 달라요. 다른 사람이 쓰는 닉네임일 수도 있어요'); $('pin').select(); }
+    else if (res === 'locked') startError('비밀번호를 여러 번 틀렸어요. 1분 뒤에 다시 해 주세요');
+    else {
+      // 인터넷이 안 되면 일단 플레이. 기록은 연결되면 이 비밀번호로 보낸다
+      go(name, pin);
+    }
   });
   try { $('nickname').value = localStorage.getItem('blukus.nickname') || ''; } catch {}
   $('btn-home').onclick = toTitle;
@@ -684,6 +722,6 @@
   // 호스트 화면에서 쓰는 기능
   window.Game = {
     refreshTitle: () => renderRanking(state.nickname),
-    enterAsHost: () => enter('호스트'),
+    enterAsHost: () => { state.pin = null; enter('호스트'); },
   };
 })();
