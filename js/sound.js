@@ -2,7 +2,10 @@
 // 배경음악: 'Jingle Bells' 후렴 (1857년 곡, 저작권 만료)을 오르골 소리로.
 const Sound = (() => {
   let ctx = null, master = null, musicBus = null, sfxBus = null;
-  try { localStorage.removeItem('blukus.sound'); } catch {} // 예전 켜기/끄기 설정 정리
+  const MUSIC_VOL = 0.11;
+  const BGM_KEY = 'blukus.bgm'; // 배경음악 켜기/끄기 (효과음은 늘 켜짐)
+  let musicOn = true;
+  try { localStorage.removeItem('blukus.sound'); musicOn = localStorage.getItem(BGM_KEY) !== 'off'; } catch {}
 
   // 브라우저는 사용자가 화면을 누른 뒤에만 소리를 낼 수 있다
   function init() {
@@ -11,7 +14,7 @@ const Sound = (() => {
     if (!AC) return false;
     ctx = new AC();
     master = ctx.createGain(); master.gain.value = 1; master.connect(ctx.destination);
-    musicBus = ctx.createGain(); musicBus.gain.value = 0.11; musicBus.connect(master);
+    musicBus = ctx.createGain(); musicBus.gain.value = MUSIC_VOL; musicBus.connect(master);
     sfxBus = ctx.createGain(); sfxBus.gain.value = 0.32; sfxBus.connect(master);
     return true;
   }
@@ -86,7 +89,9 @@ const Sound = (() => {
     }
   }
   function startMusic() {
-    if (playing || !init()) return;
+    if (playing || !musicOn || !init()) return;
+    musicBus.gain.cancelScheduledValues(ctx.currentTime);
+    musicBus.gain.setValueAtTime(MUSIC_VOL, ctx.currentTime);
     playing = true;
     next = 0; loopIdx = 0;
     loopStart = ctx.currentTime + 0.1;
@@ -126,5 +131,26 @@ const Sound = (() => {
     document.hidden ? ctx.suspend() : ctx.resume();
   });
 
-  return { play };
+  function stopMusic() {
+    if (!playing) return;
+    playing = false;
+    clearInterval(timer);
+    // 이미 예약된 음은 소리만 빠르게 줄인다
+    musicBus.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+  }
+
+  const listeners = [];
+  function setMusic(on) {
+    musicOn = on;
+    try { localStorage.setItem(BGM_KEY, on ? 'on' : 'off'); } catch {}
+    on ? startMusic() : stopMusic();
+    listeners.forEach(fn => fn(on));
+  }
+
+  return {
+    play,
+    musicOn: () => musicOn,
+    toggleMusic: () => setMusic(!musicOn),
+    onMusicChange: fn => { listeners.push(fn); fn(musicOn); },
+  };
 })();

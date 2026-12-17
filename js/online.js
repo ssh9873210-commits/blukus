@@ -5,7 +5,7 @@
 const Online = (() => {
   const URL = 'https://mmkkbcdmeskwqnppwwiq.supabase.co/rest/v1';
   const KEY = 'sb_publishable_-S2JA3OLbPDFqUEW_0lzpw_rvQ-G5Sh'; // 공개용 키 (읽기 + 정해진 함수만 실행 가능)
-  const PENDING = 'blukus.online.pending2'; // { 닉네임: { round: 서버에 보낼 가장 높은 라운드, pin } }
+  const PENDING = 'blukus.online.pending3'; // { 닉네임: 서버에 보낼 가장 높은 라운드 }
   const KNOWN = 'blukus.online.known';     // { 닉네임: 서버에 있다고 확인한 라운드 }
   const enabled = !!(URL && KEY);
 
@@ -34,27 +34,22 @@ const Online = (() => {
   const ranking = (limit = 10, all = false) =>
     api(`/ranking?select=name,best,at${all ? '' : '&best=gt.0'}&order=best.desc,at.asc&limit=${limit}`);
 
-  // 닉네임 확인: 'ok' | 'new' | 'absent' | 'wrong' | 'locked'
-  const claim = (name, pin, create) => rpc('claim_name', { p_name: name, p_pin: pin, p_create: create });
-
   // 라운드 클리어를 서버로 (밀린 것까지 순서대로). 한 번에 하나씩만 돌린다.
   let chain = Promise.resolve();
-  function submit(name, pin, round) {
-    if (!enabled || !pin) return Promise.resolve();
+  function submit(name, round) {
+    if (!enabled) return Promise.resolve();
     const pending = load(PENDING);
-    const p = pending[name];
-    if (!p || p.pin !== pin || round > p.round) { pending[name] = { round: Math.max(round, p && p.pin === pin ? p.round : 0), pin }; save(PENDING, pending); }
+    if (round > (pending[name] || 0)) { pending[name] = round; save(PENDING, pending); }
     return flush();
   }
   function flush() {
     chain = chain.then(async () => {
       const pending = load(PENDING), known = load(KNOWN);
       for (const name of Object.keys(pending)) {
-        const { round: target, pin } = pending[name];
+        const target = pending[name];
         let have = known[name] || 0;
         for (let guard = 0; have < target && guard < 60; guard++) {
-          const got = await rpc('submit_round', { p_name: name, p_pin: pin, p_round: have + 1 });
-          if (got === -1) { have = known[name] || 0; break; } // 비밀번호가 바뀜: 이 기록은 버린다
+          const got = await rpc('submit_round', { p_name: name, p_round: have + 1 });
           // 서버가 돌려준 값이 지금 서버 기록: 더 높으면 거기까지 된 것이고,
           // 더 낮으면(호스트가 지웠거나 처음) 거기서부터 다시 하나씩 올린다
           if (typeof got !== 'number' || got === have) break;
@@ -62,7 +57,7 @@ const Online = (() => {
         }
         known[name] = have; save(KNOWN, known);
         const now = load(PENDING);
-        if (now[name] && now[name].round === target && now[name].pin === pin) { delete now[name]; save(PENDING, now); }
+        if (now[name] === target) { delete now[name]; save(PENDING, now); }
       }
     }).catch(() => {}); // 오프라인: 다음 기회에 다시
     return chain;
@@ -88,7 +83,7 @@ const Online = (() => {
   async function hostClear() { await rpc('host_clear', { p_pin: hostPin }); forgetKnown(); }
 
   return {
-    enabled, ranking, claim, submit, flush,
+    enabled, ranking, submit, flush,
     hostLogin, hostDelete, hostClear,
     hasHostPin: () => hostPin !== null,
   };
